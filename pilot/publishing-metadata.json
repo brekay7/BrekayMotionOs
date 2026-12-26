@@ -1,0 +1,17 @@
+{
+  "publish": false,
+  "language": "id-ID",
+  "cover": "thumbnail.png",
+  "tiktok": {
+    "title": "Kok, gambar diam bisa bergerak?",
+    "description": "Coba hitung berapa kali bola kiri memantul saat bola kanan baru memantul sekali. Narasi dibuat dengan AI.",
+    "hashtags": ["#Brekay", "#BelajarAnimasi", "#Flipbook"],
+    "ai_disclosure": "Narasi sintetis bahasa Indonesia dibuat dengan Supertonic 3."
+  },
+  "youtube-shorts": {
+    "title": "Kok, gambar diam bisa bergerak? Cara kerja animasi dalam 30 detik",
+    "description": "Dari setumpuk kartu sampai bola yang memantul. Perhatikan perubahan posisi bola di tiap gambar, lalu bandingkan dua kecepatan putar. Narasi dibuat dengan AI.",
+    "hashtags": ["#Shorts", "#Animasi", "#Brekay"],
+    "ai_disclosure": "Narasi sintetis bahasa Indonesia dibuat dengan Supertonic 3."
+  }
+}

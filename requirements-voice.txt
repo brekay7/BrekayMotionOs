@@ -1,0 +1,3 @@
+-r requirements-film.txt
+supertonic==1.3.1
+onnxruntime==1.32.0

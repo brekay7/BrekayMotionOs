@@ -1,0 +1,40 @@
+{
+  "topic": "Kenapa langit berwarna biru?",
+  "sources": [
+    "https://spaceplace.nasa.gov/blue-sky/en/"
+  ],
+  "notes": [
+    "Mengapa langit tampak biru pada siang hari?",
+    "Cahaya Matahari mengandung banyak warna.",
+    "Cahaya itu melewati molekul udara di atmosfer.",
+    "Cahaya biru memiliki panjang gelombang lebih pendek daripada merah.",
+    "Molekul udara menghamburkan cahaya biru lebih kuat daripada merah.",
+    "Cahaya biru dari berbagai arah mencapai mata kita sehingga langit tampak biru."
+  ],
+  "scenes": [
+    {
+      "headline": "Kenapa langit biru?",
+      "speech": "Cahaya Matahari tampak putih, tapi kenapa langit biru?"
+    },
+    {
+      "headline": "Warna yang tersembunyi",
+      "speech": "Cahaya putih mengandung banyak warna, termasuk biru dan merah."
+    },
+    {
+      "headline": "Panjang gelombang",
+      "speech": "Cahaya biru punya panjang gelombang lebih pendek daripada merah."
+    },
+    {
+      "headline": "Hamburan cahaya",
+      "speech": "Molekul udara menghamburkan cahaya biru lebih kuat daripada merah."
+    },
+    {
+      "headline": "Dari berbagai arah",
+      "speech": "Cahaya biru pun mencapai mata kita dari berbagai arah."
+    },
+    {
+      "headline": "Langit siang",
+      "speech": "Itulah sebabnya langit yang cerah tampak biru pada siang hari."
+    }
+  ]
+}

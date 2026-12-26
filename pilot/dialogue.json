@@ -1,0 +1,75 @@
+[
+  {
+    "at": 0.2,
+    "until": 2.95,
+    "text": "Kok, gambar diam bisa bergerak?",
+    "speed": 0.82
+  },
+  {
+    "at": 3.14,
+    "until": 5.15,
+    "text": "Coba lihat kartu ini.",
+    "speed": 0.84
+  },
+  {
+    "at": 5.28,
+    "until": 7.91,
+    "text": "Satu gambar disebut satu frame.",
+    "say": "Satu gambar disebut satu freim.",
+    "speed": 0.84
+  },
+  {
+    "at": 8.06,
+    "until": 10.44,
+    "text": "Balik kartunya satu per satu.",
+    "speed": 0.84
+  },
+  {
+    "at": 10.54,
+    "until": 11.98,
+    "text": "Lalu, percepat!",
+    "speed": 0.89
+  },
+  {
+    "at": 12.15,
+    "until": 14.73,
+    "text": "Nah, bolanya terlihat memantul.",
+    "speed": 0.89
+  },
+  {
+    "at": 15.05,
+    "until": 16.88,
+    "text": "Kita perlambat dulu.",
+    "speed": 0.89
+  },
+  {
+    "at": 17.0,
+    "until": 19.94,
+    "text": "Di tiap gambar, posisi bolanya berubah.",
+    "speed": 0.91
+  },
+  {
+    "at": 20.12,
+    "until": 22.41,
+    "text": "Sekarang, bandingkan keduanya.",
+    "speed": 0.9
+  },
+  {
+    "at": 22.62,
+    "until": 24.2,
+    "text": "Gambarnya sama.",
+    "speed": 0.85
+  },
+  {
+    "at": 24.28,
+    "until": 26.98,
+    "text": "Yang kiri dua kali lebih cepat.",
+    "speed": 0.88
+  },
+  {
+    "at": 27.12,
+    "until": 29.64,
+    "text": "Begitulah cara kerja animasi.",
+    "speed": 0.9
+  }
+]

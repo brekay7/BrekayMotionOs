@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object",
+  "required":["topic","sources","notes","scenes"],
+  "additionalProperties":false,
+  "properties":{
+    "topic":{"type":"string","minLength":3,"maxLength":160,"pattern":"\\S"},
+    "sources":{"type":"array","items":{"type":"string","maxLength":400},"maxItems":10},
+    "notes":{"type":"array","items":{"type":"string","maxLength":1500},"maxItems":6},
+    "scenes":{"type":"array","minItems":6,"maxItems":6,
+      "items":{"type":"object","required":["headline","speech"],"additionalProperties":false,
+        "properties":{
+          "headline":{"type":"string","minLength":2,"maxLength":35,"pattern":"\\S"},
+          "style":{"enum":["cosmic","kinetic-typography","papercut","pop-art","blueprint","synthwave","threejs","blender"]},
+          "emotion":{"enum":["auto","neutral","curious","happy","excited","amazed","calm","serious","sad"]},
+          "speech":{"type":"string","minLength":8,"maxLength":100,"pattern":"[.?!]$"}
+        }
+      }
+    }
+  }
+}

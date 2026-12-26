@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "project": "brekay-pilot-001",
+  "scenes": [
+    {"id":"hook","start_frame":0,"end_frame":180,"subject":"Bola jingga","action":"Bekukan pantulan dan perlihatkan tepi kertas.","camera":"Dorong ke bola","speech":"Bola ini kelihatan memantul. Tapi coba kita hentikan sebentar.","sound":"Pantulan","handoff":"Tepi kartu"},
+    {"id":"reveal","start_frame":180,"end_frame":480,"subject":"Tumpukan kartu","action":"Pisahkan gambar bola pada posisi berbeda.","camera":"Geser ke samping","speech":"Ternyata, yang kamu lihat cuma gambar diam. Satu gambar disebut satu frame.","sound":"Gesekan kertas","handoff":"Kartu terdepan"},
+    {"id":"flip","start_frame":480,"end_frame":720,"subject":"Bola pada kartu","action":"Balik kartu semakin cepat, lalu ikuti bola.","camera":"Dari sudut miring menuju tampak depan","speech":"Putar gambarnya berurutan. Sekarang, percepat!","sound":"Balikan kartu dan ketukan saat kontak","handoff":"Bola yang memantul"},
+    {"id":"motion","start_frame":720,"end_frame":1200,"subject":"Lintasan bola","action":"Perlambat gerak dan tunjukkan tiap posisi.","camera":"Sejajar kartu","speech":"Posisi bola berubah sedikit di setiap gambar. Saat gambarnya berganti cepat, kita melihat satu gerakan.","sound":"Nada naik dan turun","handoff":"Garis lantai"},
+    {"id":"compare","start_frame":1200,"end_frame":1620,"subject":"Dua urutan kartu","action":"Bandingkan kecepatan pada titik kontak yang sama.","camera":"Mundur hingga dua urutan terbaca","speech":"Gambarnya sama. Putar lebih pelan, dan pantulannya juga melambat.","sound":"Dua ketukan berbeda tempo","handoff":"Kartu terakhir"},
+    {"id":"closing","start_frame":1620,"end_frame":1800,"subject":"Bola dan tanda Brekay","action":"Kembali ke posisi awal.","camera":"Mendekat","speech":"Begitulah gambar diam jadi animasi.","sound":"Akor penutup","handoff":"Komposisi awal"}
+  ]
+}

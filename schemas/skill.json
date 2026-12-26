@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "maxLength": 80
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "role": {
+          "enum": [
+            "director",
+            "reviewer",
+            "writer"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "maxLength": 80
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "role": {
+          "const": "visual"
+        },
+        "renderer": {
+          "const": "flip"
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "accent": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "title": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "turns": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 7,
+              "maxItems": 7
+            },
+            "impacts": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "ink",
+            "accent",
+            "title",
+            "turns",
+            "impacts"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "role",
+        "renderer",
+        "settings"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "maxLength": 80
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "role": {
+          "const": "visual"
+        },
+        "renderer": {
+          "enum": [
+            "orbital",
+            "cosmic",
+            "papercut",
+            "pop-art","blueprint","synthwave",
+            "threejs","blender",
+            "kinetic"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "role",
+        "renderer"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

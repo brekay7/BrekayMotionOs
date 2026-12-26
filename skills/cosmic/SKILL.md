@@ -1,0 +1,1 @@
+Latar antariksa ilustratif. Permukaan Bulan bertekstur mendapat pencahayaan dari samping. Garis orbit dan cakrawala bergerak perlahan di belakang judul. Visual bersifat dekoratif dan tidak menunjukkan skala atau urutan fase.

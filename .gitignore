@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+__pycache__/
+.env*
+outputs/
+*.pyc
+.models/
+
+.qa/
+
+.ruff_cache/
+motionos/web/assets/tmp*/
+*.pem
+*.key

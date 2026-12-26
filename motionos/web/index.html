@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101114" />
+    <title>Brekay MotionOS · Studio</title>
+    <link rel="icon" href="/assets/logo.svg" />
+    <link rel="stylesheet" href="/studio.css" />
+    <link rel="preload" href="/assets/jakarta.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/studios.css" />
+    <script src="/studios.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div id="shade"></div>
+    <aside id="rail">
+      <a class="brand" href="#studio"><img src="/assets/logo.svg" alt="" />Brekay<span>MotionOS</span></a>
+      <nav>
+        <div class="eyebrow">Ruang kerja</div>
+        <a href="#studio" data-view="studio"><i data-i="clapper"></i>Studio</a>
+        <a href="#characters" data-view="characters"><i data-i="person"></i>Studio Karakter</a>
+        <a href="#voices" data-view="voices"><i data-i="sound"></i>Voice Studio</a>
+        <a href="#projects" data-view="projects"><i data-i="folder"></i>Proyek saya</a>
+        <a href="#queue" data-view="queue"><i data-i="layers"></i>Antrean<span id="count">0</span></a>
+      </nav>
+      <div class="recent-head">
+        <span class="eyebrow">Terbaru</span
+        ><a class="icon-btn" href="#projects" title="Semua proyek" aria-label="Semua proyek"
+          ><i data-i="arrow"></i
+        ></a>
+      </div>
+      <div id="recent"></div>
+      <div class="sidebar-end">
+        <button data-action="settings"><i data-i="settings"></i>Pengaturan</button>
+        <button data-action="help"><i data-i="help"></i>Panduan</button>
+        <div class="account">
+          <span class="avatar">BS</span>
+          <div><b>Brekay Studio</b><small>Ruang pribadi</small></div>
+        </div>
+      </div>
+    </aside>
+    <div id="shell">
+      <header>
+        <div class="crumb">
+          <button class="icon-btn" id="collapse" title="Menu" aria-label="Menu">
+            <i data-i="panel"></i>
+          </button>
+          <span class="vert"></span><span class="crumb-base">Ruang kerja</span
+          ><i class="crumb-base" data-i="right"></i><b id="place">Studio</b>
+        </div>
+        <div class="tools">
+          <button id="engine" data-action="engine">
+            <span class="light"></span><span id="engineText">Memeriksa mesin</span>
+          </button>
+          <span class="vert"></span>
+          <button
+            class="icon-btn"
+            id="activity"
+            aria-label="Aktivitas produksi"
+            title="Aktivitas produksi"
+            data-action="activity"
+          >
+            <i data-i="bell"></i>
+          </button>
+        </div>
+      </header>
+      <main id="main">
+        <section id="studio">
+          <div class="composer">
+            <form id="maker">
+              <div class="form-title">
+                <h1>Buat video</h1>
+                <button class="muted text-btn" type="button" id="reset">
+                  <i data-i="undo"></i>Atur ulang
+                </button>
+              </div>
+              <div class="group">
+                <div class="label-row">
+                  <label for="topic">Topik video</label
+                  ><button type="button" id="idea" class="text-btn"><i data-i="shuffle"></i>Acak ide</button>
+                </div>
+                <div class="textarea">
+                  <textarea
+                    required
+                    maxlength="160"
+                    id="topic"
+                    rows="2"
+                    placeholder="Apa yang ingin kamu ceritakan?"
+                  >
+Kenapa bentuk Bulan berubah?</textarea
+                  >
+                  <div class="textarea-end">
+                    <button type="button" class="text-btn" id="notes-btn" aria-expanded="false">
+                      <i data-i="plus"></i>Tambah catatan</button
+                    ><small id="chars"></small>
+                  </div>
+                </div>
+                <div id="notes-area" hidden>
+                  <label for="notes">Catatan untuk AI</label
+                  ><textarea
+                    rows="3"
+                    maxlength="3005"
+                    id="notes"
+                    placeholder="Tambahkan fakta atau arahan cerita, maksimal enam baris."
+                  ></textarea>
+                </div>
+              </div>
+              <div class="group">
+                <div id="style-label" class="label">Gaya visual</div>
+                <div id="styles" role="group" aria-labelledby="style-label"></div>
+              </div>
+              <div class="group">
+                <div class="label-row">
+                  <label for="cast">Karakter</label><a class="text-btn" href="#characters">Kelola karakter</a>
+                </div>
+                <div class="cast-select">
+                  <img id="cast-icon" alt="" hidden /><select id="cast">
+                    <option value="">Tanpa karakter</option>
+                  </select>
+                </div>
+              </div>
+              <div class="group">
+                <div class="label-row">
+                  <label for="voice">Suara narator</label><a class="text-btn" href="#voices">Voice Studio</a>
+                </div>
+                <div class="voice-box">
+                  <div class="wave" aria-hidden="true"></div>
+                  <div class="voice-text">
+                    <span id="voice-name"></span><span class="muted" id="voice-meta"></span>
+                  </div>
+                  <i data-i="down"></i>
+                  <select id="voice" aria-label="Suara narator"></select>
+                  <span class="vert"></span
+                  ><button type="button" id="listen" aria-label="Dengarkan contoh suara">
+                    <i data-i="play"></i><span>Dengar</span>
+                  </button>
+                </div>
+              </div>
+              <small class="cloud-warning" id="cloud-note" hidden
+                >Narasi dikirim ke ElevenLabs dan memakai kredit saat render.</small
+              >
+              <label class="draft"
+                ><input type="checkbox" id="draft" /><span class="switch"></span
+                ><span>Tinjau naskah dulu</span
+                ><button
+                  type="button"
+                  class="icon-btn"
+                  data-action="draft-help"
+                  aria-label="Tentang tinjauan naskah"
+                >
+                  <i data-i="info"></i></button
+              ></label>
+              <p id="error" role="alert" hidden></p>
+              <button type="submit" class="primary generate">
+                <i data-i="spark"></i><span id="cta">Generate video</span>
+              </button>
+            </form>
+          </div>
+          <section class="preview">
+            <div class="screen-wrap">
+              <div class="screen-head">
+                <h2>Pratinjau</h2>
+                <span class="meta-badge">9:16</span>
+              </div>
+              <div id="player">
+                <video id="clip" muted playsinline preload="none" poster="/assets/cosmic.jpg"></video>
+                <div class="cover" aria-hidden="true">
+                  <div class="mini-brand"><img src="/assets/logo.svg" alt="" />Brekay</div>
+                  <div id="cover-title"></div>
+                  <img id="host" alt="" hidden />
+                </div>
+                <button id="play-area" aria-label="Putar atau jeda pratinjau" type="button"></button>
+                <div class="transport">
+                  <input
+                    type="range"
+                    min="0"
+                    max="30"
+                    step="0.05"
+                    value="0"
+                    id="scrub"
+                    aria-label="Posisi pratinjau"
+                  />
+                  <div class="play-row">
+                    <button class="icon-btn" id="play" type="button" aria-label="Putar">
+                      <i data-i="play"></i></button
+                    ><span id="clock">0:00</span><span class="sep">/</span><span>0:30</span
+                    ><button
+                      id="preview-fx"
+                      type="button"
+                      aria-pressed="false"
+                      aria-label="Efek suara pratinjau"
+                    >
+                      <i data-i="sound"></i>SFX</button
+                    ><button class="icon-btn" id="expand" aria-label="Layar penuh" type="button">
+                      <i data-i="expand"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="specs">
+                <span><i data-i="monitor"></i>1080p</span><em></em><span><i data-i="film"></i>60 fps</span
+                ><em></em><span><i data-i="clock"></i>30 detik</span>
+              </div>
+            </div>
+          </section>
+        </section>
+        <section id="other" hidden></section>
+      </main>
+    </div>
+    <dialog id="modal">
+      <div class="dialog-inner">
+        <div class="dialog-title">
+          <h2></h2>
+          <button class="icon-btn" data-action="close" aria-label="Tutup"><i data-i="x"></i></button>
+        </div>
+        <div id="modal-content"></div>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

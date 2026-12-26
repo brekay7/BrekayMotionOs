@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "providers": {
+      "const": [
+        "local"
+      ]
+    },
+    "allow_external": {
+      "const": false
+    },
+    "currency": {
+      "const": "IDR"
+    },
+    "budget": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "output": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    }
+  },
+  "required": [
+    "providers",
+    "allow_external",
+    "currency",
+    "budget",
+    "output"
+  ],
+  "additionalProperties": false
+}

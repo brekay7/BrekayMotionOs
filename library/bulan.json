@@ -1,0 +1,16 @@
+{
+  "topic": "Kenapa bentuk Bulan berubah?",
+  "sources": [
+    "https://science.nasa.gov/moon/moon-phases/",
+    "https://spaceplace.nasa.gov/moon-phases/en/"
+  ],
+  "notes": [
+    "Kenapa Bulan kadang terlihat seperti sabit, kadang bulat penuh?",
+    "Bulan memantulkan cahaya Matahari yang menyinari separuh permukaannya.",
+    "Saat Bulan mengelilingi Bumi, sudut pandang kita berubah.",
+    "Ketika hanya sedikit sisi terang yang terlihat, muncul bulan sabit.",
+    "Saat seluruh sisi terang menghadap kita, terjadilah bulan purnama.",
+    "Siklus ini berulang sekitar dua puluh sembilan setengah hari."
+  ],
+  "headlines":["Bulan berubah bentuk?", "Cahaya pantulan","Mengitari Bumi","Seiris cahaya","Bulat penuh","Satu siklus"]
+}

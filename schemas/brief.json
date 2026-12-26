@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 80
+    },
+    "topic": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "audience": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "goal": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "duration_seconds": {
+      "const": 30
+    },
+    "language": {
+      "const": "id-ID"
+    },
+    "format": {
+      "const": "9:16"
+    },
+    "width": {
+      "const": 1080
+    },
+    "height": {
+      "const": 1920
+    },
+    "fps": {
+      "const": 60
+    },
+    "style": {
+      "const": "cinematic-3d"
+    },
+    "voice": {
+      "const": "friendly-male"
+    },
+    "music": {
+      "const": "playful-electronic"
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "tiktok",
+          "youtube-shorts"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "project",
+    "topic",
+    "audience",
+    "goal",
+    "duration_seconds",
+    "language",
+    "format",
+    "width",
+    "height",
+    "fps",
+    "style",
+    "voice",
+    "music",
+    "platforms"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,6 @@
+-r requirements.txt
+skia-python==144.1
+fonttools==4.61.1
+brotli==1.2.1
+scipy==1.17.0
+soundfile==0.14.0

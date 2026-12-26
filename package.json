@@ -1,0 +1,13 @@
+{
+  "name": "brekay-motionos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "5.2.6",
+    "three": "0.180.0"
+  },
+  "optionalDependencies": {
+    "node-llama-cpp": "3.14.5"
+  }
+}

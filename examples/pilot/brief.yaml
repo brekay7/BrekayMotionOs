@@ -1,0 +1,16 @@
+project: brekay-pilot-001
+topic: "Bagaimana gambar diam bisa menjadi animasi?"
+audience: "Penonton pemula berbahasa Indonesia"
+goal: "Penonton dapat menjelaskan bagaimana urutan gambar memberi kesan gerak."
+duration_seconds: 30
+language: id-ID
+format: "9:16"
+width: 1080
+height: 1920
+fps: 60
+style: cinematic-3d
+voice: friendly-male
+music: playful-electronic
+platforms:
+  - tiktok
+  - youtube-shorts

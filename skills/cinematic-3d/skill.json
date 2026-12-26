@@ -1,0 +1,13 @@
+{
+  "id": "cinematic-3d",
+  "version": "0.1.0",
+  "role": "visual",
+  "renderer": "flip",
+  "settings": {
+    "ink": "#113e40",
+    "accent": "#ff501d",
+    "title": ["Gambar diam", "jadi gerak."],
+    "turns": [510,540,570,585,600,615,630],
+    "impacts": [570,630,690]
+  }
+}

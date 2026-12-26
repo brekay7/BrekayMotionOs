@@ -1,0 +1,9 @@
+{
+  "assets": [
+    {"name":"Kode, model kartu, komposisi dan ilustrasi","source":"Proyek Brekay MotionOS, termasuk pilot/flip-reference.mp4 dari Foundation","rights":"Dibuat untuk pilot ini. Tidak menggunakan karakter atau soundtrack Pragma."},
+    {"name":"Narasi bahasa Indonesia","source":"https://huggingface.co/Supertone/supertonic-3","revision":"3cadd1ee6394adea1bd021217a0e650ede09a323","style":"M4","license":"BigScience Open RAIL-M","terms":"https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE","use":"Bagian 6 mengatur keluaran. Pertahankan keterangan bahwa narasi dibuat dengan AI saat membagikan video atau suara."},
+    {"name":"Plus Jakarta Sans","source":"@fontsource-variable/plus-jakarta-sans 5.2.6","license":"OFL 1.1","terms":"docs/licenses/plus-jakarta-sans.txt"},
+    {"name":"Three.js","source":"npm three 0.180.0","license":"MIT","terms":"docs/licenses/three.txt"},
+    {"name":"Musik dan efek suara","source":"motionos/score.py","rights":"Sintesis orisinal untuk pilot ini."}
+  ]
+}
