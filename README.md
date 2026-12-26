@@ -6,6 +6,8 @@ Studio web untuk membuat video vertikal 30 detik dengan narasi AI bahasa Indones
 
 [Persiapan produksi](#persiapan-produksi) · [Masterplan](docs/BREKAY_MOTIONOS_MASTERPLAN.md) · [PRD](docs/PRD.md)
 
+[Panduan deployment Cloudflare](cloudflare/README.md)
+
 ## Mengarahkan adegan
 
 1. Pilih satu dari delapan gaya utama. Tekan **SFX** di pemutar untuk mendengar contoh efek suara. Tombol itu hanya mengatur pratinjau.

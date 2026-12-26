@@ -692,11 +692,37 @@ def serve(host, port):
 
     signal.signal(signal.SIGTERM, stop)
     print("Brekay MotionOS", host, port, flush=True)
+    renderer = None
     try:
+        # Only this explicitly paired, loopback-only instance serves the private Worker.
+        if (host, port) == ("127.0.0.1", 3000) and (ROOT / ".env.renderer").is_file():
+            allowed = {
+                "PATH",
+                "HOME",
+                "LANG",
+                "HTTPS_PROXY",
+                "https_proxy",
+                "NO_PROXY",
+                "no_proxy",
+                "SSL_CERT_FILE",
+                "SSL_CERT_DIR",
+            }
+            renderer = subprocess.Popen(
+                [sys.executable, "-u", str(ROOT / "cloudflare/renderer.py")],
+                env={k: v for k, v in os.environ.items() if k in allowed},
+                cwd=ROOT,
+            )
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if renderer is not None:
+            renderer.terminate()
+            try:
+                renderer.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                renderer.kill()
+                renderer.wait()
         server.jobs.stop()
         worker.join(8)
         server.server_close()
