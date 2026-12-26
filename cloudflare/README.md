@@ -2,7 +2,9 @@
 
 ## Render Cloud tanpa komputer produksi
 
-Buka [Render Cloud](https://brekay-motionos.gmbrekay.workers.dev/cloud) dan masuk dengan kata sandi studio. Tulis topik, pilih gaya dan durasi 15 atau 30 detik, lalu pilih **Buat video**. Setelah tugas muncul di **Hasil render**, tab boleh ditutup. Buka halaman yang sama untuk memutar, mengunduh, mengedit, atau menghapus hasil. Periksa akurasi naskah AI sebelum publikasi. Untuk mengatur sendiri setiap adegan, tulis satu baris per lima detik di **Naskah sendiri**.
+Buka [Render Cloud](https://brekaymotion.web.id/cloud) dan masuk dengan kata sandi studio. Tulis topik, pilih gaya dan durasi 15 atau 30 detik, lalu pilih **Buat video**. Setelah tugas muncul di **Hasil render**, tab boleh ditutup. Buka halaman yang sama untuk memutar, mengunduh, mengedit, atau menghapus hasil. Periksa akurasi naskah AI sebelum publikasi. Untuk mengatur sendiri setiap adegan, tulis satu baris per lima detik di **Naskah sendiri**.
+
+Domain utama `brekaymotion.web.id` terhubung ke Worker `brekay-motionos` lewat Custom Domains. Gunakan [akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) selama aktivasi DNS atau penerbitan sertifikat. Kedua alamat menggunakan penyimpanan yang sama dan memerlukan login terpisah. Pertahankan alamat workers.dev untuk koneksi mesin produksi.
 
 Worker menerima satu tugas aktif. Alarm Durable Object SQLite `Studio` dengan nama `cloud` menjalankan tugas meskipun pengguna menutup tab. Workers AI menulis naskah bila diperlukan. Browser Run menjalankan animasi Canvas dan WebCodecs pada halaman terisolasi tanpa memuat situs eksternal. Keluaran berupa MP4 vertikal H.264 720 × 1280, 24 fps, dengan SFX AAC dan teks Indonesia. Tiga gaya tersedia. Voice-over, karakter, Three.js, Blender, dan produksi 1080p tetap di studio utama.
 
