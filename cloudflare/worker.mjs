@@ -8,7 +8,8 @@ const secure = {
   "cache-control": "private, no-store",
   "content-security-policy":
     "default-src 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'",
-  "referrer-policy": "no-referrer",
+  // Native form POSTs need a non-null Origin for the same-origin check.
+  "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
 };
@@ -83,11 +84,16 @@ export default {
         return error(403, "Akses ditolak.");
       return env.STUDIO.getByName("main").fetch(req);
     }
+    if (p === "/_login" && m === "GET")
+      return gate("", 200, url.searchParams.get("next") === "cloud");
     if (
       m === "POST" &&
       (req.headers.get("origin") !== url.origin || req.headers.get("sec-fetch-site") === "cross-site")
-    )
+    ) {
+      if (p === "/_login")
+        return gate("Formulir perlu dimuat ulang. Silakan masuk kembali.", 403, url.searchParams.get("next") === "cloud");
       return error(403, "Asal permintaan tidak sesuai.");
+    }
     if (p === "/_login" && m === "POST") {
       if (
         !req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
