@@ -1,18 +1,45 @@
-"""Bundle only dashboard UI files for the private Worker. Never include production data."""
+"""Bundle the dashboard and the isolated cloud renderer without any production data."""
 
 from pathlib import Path
 import base64
 import gzip
 import json
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "motionos/web"
 OUT = HERE.parent / ".qa/cloudflare"
 
 
+def render_bundle():
+    sys.path.insert(0, str(HERE.parent))
+    from motionos.effects import foley
+
+    scenes = [
+        {"style": style, "headline": "Brekay MotionOS", "emotion": "excited"}
+        for style in ("threejs", "papercut", "pop-art", "cosmic", "blueprint", "blender")
+    ]
+    fx, _ = foley(scenes, 48000, 800, 30 * 48000)
+    audio = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", "48000", "-ac", "2",
+         "-i", "pipe:0", "-ac", "1", "-c:a", "aac", "-b:a", "80k", "-f", "adts", "pipe:1"],
+        input=(fx * 2).astype("<f4").tobytes(),
+    )
+    mux = HERE.parent / "node_modules/mp4-muxer"
+    program = "/*" + (mux / "LICENSE").read_text() + "*/\n"
+    program += (mux / "build/mp4-muxer.js").read_text() + "\n" + (HERE / "canvas.js").read_text()
+    (OUT / "program.mjs").write_text(
+        "export const program=" + json.dumps(program)
+        + ",track=" + json.dumps(base64.b64encode(audio).decode()) + ";\n"
+    )
+    for name in ("browser.mjs", "cloud.mjs"):
+        (OUT / name).write_bytes((HERE / name).read_bytes())
+
+
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
+    render_bundle()
     files = {}
     for src in [
         *(
@@ -28,8 +55,13 @@ def build():
             )
         ),
         *sorted((WEB / "assets").glob("*.jpg")),
+        HERE / "panel.html",
+        HERE / "panel.css",
+        HERE / "panel.js",
     ]:
-        path = "/" + src.relative_to(WEB).as_posix()
+        path = "/" + (src.name if src.parent == HERE else src.relative_to(WEB).as_posix())
+        if path == "/panel.html":
+            path = "/cloud"
         mime = {
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript",
@@ -42,6 +74,9 @@ def build():
         if path == "/index.html":
             path = "/"
             data = data.replace(
+                b'<a href="#characters"',
+                b'<a href="/cloud"><i data-i="layers"></i>Render Cloud</a><a href="#characters"',
+            ).replace(
                 b'<div class="sidebar-end">',
                 b'<div class="sidebar-end"><form method="post" action="/_logout"><button type="submit">Keluar dari studio</button></form>',
             )

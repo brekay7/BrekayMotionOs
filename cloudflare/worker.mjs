@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { login, files } from "./ui.mjs";
+import { cloudRequest, runCloud } from "./cloud.mjs";
 
 const utf8 = new TextEncoder();
 const COOKIE = "__Host-brekay";
@@ -15,8 +16,9 @@ const error = (status, message) => Response.json({ error: message }, { status, h
 const offline = () =>
   error(503, "Mesin render tidak terhubung. Jalankan penghubung Brekay di komputer produksi.");
 const noContent = () => new Response(null, { status: 204, headers: secure });
-function gate(message = "", status = 200) {
-  return new Response(login.replace("<!--MESSAGE-->", message), {
+function gate(message = "", status = 200, cloud = false) {
+  const html = cloud ? login.replace('action="/_login"', 'action="/_login?next=cloud"') : login;
+  return new Response(html.replace("<!--MESSAGE-->", message), {
     status,
     headers: { ...secure, "Content-Type": "text/html; charset=utf-8" },
   });
@@ -47,12 +49,12 @@ async function authorized(request, env) {
       same(match[2], await signature(env.OWNER_DIGEST, match[1])),
   );
 }
-function redirect(session = "", seconds = 0) {
+function redirect(session = "", seconds = 0, location = "/") {
   return new Response(null, {
     status: 303,
     headers: {
       ...secure,
-      Location: "/",
+      Location: location,
       "Set-Cookie":
         COOKIE + "=" + session + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds,
     },
@@ -93,15 +95,23 @@ export default {
       )
         return error(400, "Formulir tidak valid.");
       const password = new URLSearchParams(await req.text()).get("password");
-      if (!(await valid(password, env.OWNER_DIGEST))) return gate("Kata sandi tidak cocok.", 401);
+      const nextCloud = url.searchParams.get("next") === "cloud";
+      if (!(await valid(password, env.OWNER_DIGEST))) return gate("Kata sandi tidak cocok.", 401, nextCloud);
       const expiry = String(Date.now() + 43200000);
-      return redirect(expiry + "." + (await signature(env.OWNER_DIGEST, expiry)), 43200);
+      return redirect(
+        expiry + "." + (await signature(env.OWNER_DIGEST, expiry)),
+        43200,
+        nextCloud ? "/cloud" : "/",
+      );
     }
     if (p === "/_logout" && m === "POST") return redirect();
     if (!(await authorized(req, env)))
-      return p === "/" && m === "GET" ? gate() : error(401, "Silakan masuk kembali.");
+      return ["/", "/cloud"].includes(p) && m === "GET"
+        ? gate("", 200, p === "/cloud")
+        : error(401, "Silakan masuk kembali.");
     if ((m === "GET" || m === "HEAD") && Object.hasOwn(files, p)) return staticFile(p, m);
-    if (m === "POST" && postRoute.test(p)) {
+    const cloud = /^\/api\/cloud(?:\/[a-f0-9-]{36}(?:\.mp4|\/delete))?$/.test(p);
+    if (m === "POST" && (postRoute.test(p) || cloud)) {
       if (
         req.headers.get("x-brekay") !== "studio" ||
         !req.headers.get("content-type")?.startsWith("application/json")
@@ -109,10 +119,18 @@ export default {
         return error(403, "Permintaan ditolak.");
       if (Number(req.headers.get("content-length") || 99999) > 32768)
         return error(413, "Permintaan terlalu besar.");
-    } else if (!["GET", "HEAD"].includes(m) || !getRoute.test(p)) return error(404, "Tidak tersedia.");
+    } else if (!["GET", "HEAD"].includes(m) || !(getRoute.test(p) || cloud))
+      return error(404, "Tidak tersedia.");
     if (url.search.length > 8192) return error(400, "Parameter terlalu panjang.");
     const range = req.headers.get("range");
     if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) return error(416, "Rentang tidak valid.");
+    if (cloud) {
+      return env.STUDIO.getByName("cloud").fetch("https://studio.internal" + p, {
+        method: m,
+        headers: range ? { range } : {},
+        body: m === "POST" ? await req.text() : undefined,
+      });
+    }
     const job = {
       id: crypto.randomUUID(),
       path: p + url.search,
@@ -131,8 +149,11 @@ export default {
   },
 };
 
-// Single-owner, nonpersistent rendezvous. Never write text, keys or media to storage.
+// The local relay ("main") stays in memory. Only "cloud" persists cloud renders.
 export class Studio extends DurableObject {
+  async alarm() {
+    return runCloud(this.ctx, this.env);
+  }
   waiting = new Map();
   poll = null;
   lastSeen = 0;
@@ -150,6 +171,7 @@ export class Studio extends DurableObject {
   }
   async fetch(req) {
     const p = new URL(req.url).pathname;
+    if (p.startsWith("/api/cloud")) return cloudRequest(this.ctx, req);
     if (p === "/_render/poll") {
       this.lastSeen = Date.now();
       if (this.poll) this.poll(noContent());

@@ -187,6 +187,8 @@
             body: JSON.stringify(data),
           },
     );
+    if (path === "/api/state" && res.status === 503 && first && !location.hash && $('a[href="/cloud"]'))
+      location.replace("/cloud");
     const body = await res.json();
     if (!res.ok) throw Error(body.error || "Permintaan gagal.");
     return body;
