@@ -29,11 +29,18 @@ def render_bundle():
     mux = HERE.parent / "node_modules/mp4-muxer"
     program = "/*" + (mux / "LICENSE").read_text() + "*/\n"
     from motionos.lookbook import LOOKS
+    delivery = (HERE / "delivery.js").read_text()
+    program += "const speechAssets=" + (HERE / "speech-assets.json").read_text() + ";\n"
+    program += delivery + "\n" + (HERE / "speech.js").read_text() + "\n"
     program += (WEB / "actors.js").read_text() + "\n"
     program += (WEB / "looks.js").read_text() + "\n" + (WEB / "world.js").read_text() + "\n"
     program += (mux / "build/mp4-muxer.js").read_text() + "\n" + (HERE / "canvas.js").read_text()
     (OUT / "program.mjs").write_text(
-        "export const looks=" + json.dumps(LOOKS) + ";\nexport const program=" + json.dumps(program)
+        delivery
+        + "\nexport {BrekayDelivery};\nexport const looks="
+        + json.dumps(LOOKS)
+        + ";\nexport const program="
+        + json.dumps(program)
         + ",track=" + json.dumps(base64.b64encode(audio).decode()) + ";\n"
     )
     for name in ("browser.mjs", "cloud.mjs"):
@@ -61,6 +68,8 @@ def build():
             )
         ),
         *sorted((WEB / "assets").glob("*.jpg")),
+        *sorted((WEB / "assets").glob("[FM][1-5].mp3")),
+        HERE / "delivery.js",
         HERE / "panel.html",
         HERE / "panel.css",
         HERE / "panel.js",
@@ -75,6 +84,7 @@ def build():
             ".svg": "image/svg+xml",
             ".woff2": "font/woff2",
             ".jpg": "image/jpeg",
+            ".mp3": "audio/mpeg",
         }[src.suffix]
         data = src.read_bytes()
         if path == "/index.html":
@@ -103,7 +113,12 @@ def build():
                     "pipe:1",
                 ]
             )
-        compressed = src.suffix not in (".jpg", ".woff2")
+        if src.suffix == ".mp3":
+            path = "/samples/" + src.name
+            data = subprocess.check_output(
+                ["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "24000", "-b:a", "48k", "-f", "mp3", "pipe:1"]
+            )
+        compressed = src.suffix not in (".jpg", ".woff2", ".mp3")
         if compressed:
             data = gzip.compress(data, mtime=0)
         files[path] = [mime, base64.b64encode(data).decode(), compressed]

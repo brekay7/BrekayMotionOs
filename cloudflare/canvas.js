@@ -1,5 +1,5 @@
 // Runs only on the isolated Browser Run page. Fixed 5 s scenes keep foley aligned.
-async function makeClip({ scenes, style, topic, casting, lead }, fontData, track) {
+async function makeClip({ scenes, style, topic, casting, lead, voice }, fontData, track) {
   const W = 720,
     H = 1280,
     fps = 24;
@@ -12,6 +12,7 @@ async function makeClip({ scenes, style, topic, casting, lead }, fontData, track
   const c = canvas.getContext("2d", { alpha: false });
   const shots = BrekayWorld.plan(topic, scenes);
   const cast = { plan: BrekayCast.plan(shots, casting), lead: BrekayCast.actors[lead || 0] };
+  cast.plan.forEach((p, i) => (p.emotion = scenes[i].emotion));
   const paint = (i, t) => BrekayWorld.draw(c, style, shots, i, t, "full", cast);
   const target = new Mp4Muxer.ArrayBufferTarget();
   const mux = new Mp4Muxer.Muxer({
@@ -22,18 +23,22 @@ async function makeClip({ scenes, style, topic, casting, lead }, fontData, track
   });
   // Pre-encoded AAC-LC, ADTS frames. Drop encoder priming and trim to scene length.
   const sound = decode(track);
-  const samples = scenes.length * 5 * 48000;
-  for (let pos = 0, sample = -1024; pos + 7 <= sound.length && sample < samples; sample += 1024) {
-    const len = ((sound[pos + 3] & 3) << 11) | (sound[pos + 4] << 3) | (sound[pos + 5] >> 5);
-    if (len <= 7 || pos + len > sound.length) throw new Error("aac");
-    if (sample >= 0)
-      mux.addAudioChunkRaw(
-        sound.subarray(pos + 7, pos + len),
-        "key",
-        Math.round((sample * 1e6) / 48000),
-        Math.round((Math.min(1024, samples - sample) * 1e6) / 48000),
-      );
-    pos += len;
+  if (voice && voice !== "off") {
+    await BrekaySpeech.finish(sound, cast.plan, mux);
+  } else {
+    const samples = scenes.length * 5 * 48000;
+    for (let pos = 0, sample = -1024; pos + 7 <= sound.length && sample < samples; sample += 1024) {
+      const len = ((sound[pos + 3] & 3) << 11) | (sound[pos + 4] << 3) | (sound[pos + 5] >> 5);
+      if (len <= 7 || pos + len > sound.length) throw new Error("aac");
+      if (sample >= 0)
+        mux.addAudioChunkRaw(
+          sound.subarray(pos + 7, pos + len),
+          "key",
+          Math.round((sample * 1e6) / 48000),
+          Math.round((Math.min(1024, samples - sample) * 1e6) / 48000),
+        );
+      pos += len;
+    }
   }
   let failure;
   const encoder = new VideoEncoder({

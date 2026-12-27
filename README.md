@@ -6,7 +6,7 @@ Studio web untuk membuat video vertikal 30 detik dengan narasi AI bahasa Indones
 
 [Persiapan produksi](#persiapan-produksi) · [Masterplan](docs/BREKAY_MOTIONOS_MASTERPLAN.md) · [PRD](docs/PRD.md)
 
-Untuk merender tanpa komputer produksi, gunakan [Render Cloud](https://brekaymotion.web.id/cloud). Mode ini membuat MP4 15 atau 30 detik, 720p, dengan teks Indonesia dan SFX. Pilih **Karakter → Otomatis** untuk menampilkan nol sampai lima pemeran per adegan. Voice-over dan profil khusus ada di studio utama.
+Untuk merender tanpa komputer produksi, gunakan [Render Cloud](https://brekaymotion.web.id/cloud). Mode ini membuat MP4 15 atau 30 detik, 720p, dengan narasi Indonesia, teks, dan SFX. Pilih satu dari sepuluh narator atau **Tanpa narasi**. Gunakan **Emosi → Otomatis** untuk mengikuti cerita. Pilih **Karakter → Otomatis** untuk menampilkan nol sampai lima pemeran per adegan. Profil khusus dan penyedia suara eksternal ada di studio utama.
 
 [Akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) · [Panduan deployment Cloudflare](cloudflare/README.md)
 

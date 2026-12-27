@@ -3,6 +3,8 @@ const form = $("#create");
 const statusText = {
   queued: "Masuk antrean",
   story: "Menulis naskah AI",
+  loadingVoice: "Menyiapkan suara Indonesia",
+  voice: "Membuat narasi",
   render: "Merender adegan",
   export: "Menyimpan video",
   done: "Selesai",
@@ -54,10 +56,63 @@ const shotLabels = {
   coffee: "Kedai kopi",
   sky: "Langit",
 };
+const narrator = $("#narrator"),
+  tone = $("#tone"),
+  sample = $("#voice-sample"),
+  listen = $("#listen-voice");
+const { voices, cues, emotion } = BrekayDelivery;
+for (const [id, name] of Object.entries(voices))
+  narrator.add(new Option(name + " · " + (id[0] === "F" ? "Wanita" : "Pria"), id));
+narrator.add(new Option("Tanpa narasi", "off"));
+function tones(element, base) {
+  element.add(new Option(base, "auto"));
+  for (const [id, [name]] of Object.entries(cues)) element.add(new Option(name, id));
+}
+tones(tone, "Otomatis");
+function voiceSettings() {
+  const off = narrator.value === "off";
+  document.querySelector(".narration").classList.toggle("muted", off);
+  tone.disabled = listen.disabled = off;
+  $("#voice-tip").textContent = off
+    ? "Hanya efek suara."
+    : tone.value === "auto"
+      ? "Emosi mengikuti cerita."
+      : "Bisa diubah per adegan.";
+  sample.pause();
+  sample.removeAttribute("src");
+  sample.load();
+  listen.textContent = "Dengar contoh";
+}
+sample.onpause = sample.onended = () => (listen.textContent = "Dengar contoh");
+listen.onclick = async () => {
+  if (!sample.paused) {
+    sample.pause();
+    return;
+  }
+  sample.src = "/samples/" + narrator.value + ".mp3";
+  try {
+    await sample.play();
+    listen.textContent = "Jeda contoh";
+  } catch (err) {
+    if (err.name !== "AbortError") report("Contoh suara belum tersedia.");
+  }
+};
+narrator.onchange = tone.onchange = () => {
+  voiceSettings();
+  showScene();
+};
+voiceSettings();
+// Keep a generated cue only while the original line is unchanged.
+let editedScenes = [];
+function suggestion(i, text) {
+  const prev = editedScenes[i];
+  return prev && prev.text === text ? prev.suggested : undefined;
+}
 function directionValues() {
   return [...document.querySelectorAll(".direction")].map((row) => ({
     shot: row.children[1].value,
     people: Number(row.children[2].value),
+    tone: row.children[3].value,
   }));
 }
 function directions(saved) {
@@ -85,16 +140,23 @@ function directions(saved) {
     people.value = String(
       saved ? (saved[i]?.castCount ?? saved[i]?.people ?? -1) : (current[i]?.people ?? -1),
     );
+    const cue = document.createElement("select");
+    cue.ariaLabel = "Emosi adegan " + (i + 1);
+    tones(cue, "Ikuti narator");
+    cue.value = saved ? saved[i]?.tone || "auto" : current[i]?.tone || "auto";
     jump.onclick = () => {
       hold = 5 * i + 1.3;
       start = performance.now();
       paint(hold);
     };
-    shot.onchange = people.onchange = () => {
-      showScene();
-      jump.click();
-    };
-    row.append(jump, shot, people);
+    shot.onchange =
+      people.onchange =
+      cue.onchange =
+        () => {
+          showScene();
+          jump.click();
+        };
+    row.append(jump, shot, people, cue);
     group.append(row);
   }
 }
@@ -121,16 +183,32 @@ function showScene() {
   const entries = Array.from({ length: count }, (_, i) => ({
     text: rows[i] || "",
     override: settings[i]?.shot,
+    tone: settings[i]?.tone,
+    suggested: suggestion(i, rows[i]),
     castCount: settings[i]?.people >= 0 ? settings[i].people : undefined,
   }));
   preview = BrekayWorld.plan(topic, entries);
   $("#lead").disabled = $("#casting").value === "none";
-  for (const select of document.querySelectorAll(".direction select:last-child"))
+  for (const select of document.querySelectorAll(".direction select:nth-child(3)"))
     select.disabled = $("#casting").value !== "auto";
+  for (const select of document.querySelectorAll(".direction select:last-child")) {
+    select.hidden = select.disabled = narrator.value === "off";
+  }
   cast = {
     plan: BrekayCast.plan(preview, $("#casting").value),
     lead: BrekayCast.actors[Number($("#lead").value)],
   };
+  if (narrator.value !== "off") {
+    const selectors = document.querySelectorAll(".direction select:last-child");
+    cast.plan.forEach((p, i) => {
+      p.emotion = emotion(preview[i], tone.value);
+      if (selectors[i]) {
+        const inferred = emotion({ ...preview[i], tone: "auto" }, tone.value);
+        selectors[i].options[0].text =
+          (tone.value === "auto" ? "Otomatis" : "Ikuti narator") + " · " + cues[inferred][0];
+      }
+    });
+  }
   $("#look-name").textContent = styles[look.value];
   $("#look-detail").textContent = isDemo
     ? "Contoh adegan pelangi. Isi topik untuk mengganti latar."
@@ -146,7 +224,8 @@ function paint(time) {
   const info =
     shotLabels[preview[i].shot] +
     " · " +
-    (cast.plan[i].amount ? cast.plan[i].amount + " pemeran" : "Tanpa tokoh");
+    (cast.plan[i].amount ? cast.plan[i].amount + " pemeran" : "Tanpa tokoh") +
+    (cast.plan[i].emotion ? " · " + cues[cast.plan[i].emotion][0] : "");
   if ($("#scene-info").textContent !== info) $("#scene-info").textContent = info;
   ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
   BrekayWorld.draw(ctx, look.value, preview, i, time % 5, "full", cast);
@@ -188,7 +267,10 @@ let timer,
   running = false;
 function hint() {
   $("#hint").textContent =
-    "Isi " + Number(form.elements.seconds.value) / 5 + " baris, maksimal 95 karakter per baris.";
+    "Isi " +
+    Number(form.elements.seconds.value) / 5 +
+    " baris, maksimal 95 karakter per baris." +
+    (narrator.value !== "off" ? " Disarankan 8–11 kata pendek per baris." : "");
 }
 form.onchange = hint;
 hint();
@@ -218,8 +300,15 @@ function card(job) {
   el.id = "render-" + job.id;
   const get = (selector) => el.querySelector(selector);
   get("h3").textContent = job.topic;
-  get(".meta").textContent = styles[job.style] + " · " + job.seconds + " detik";
-  get(".state").textContent = job.error || statusText[job.status];
+  get(".meta").textContent =
+    styles[job.style] +
+    " · " +
+    job.seconds +
+    " detik · " +
+    (voices[job.voice] ? "VO " + voices[job.voice] : "Tanpa narasi");
+  get(".state").textContent =
+    job.error ||
+    statusText[job.status] + (job.status === "voice" ? " " + job.voiceScene + "/" + job.scenes.length : "");
   if (job.status === "done") {
     const url = "/api/cloud/" + job.id + ".mp4";
     get("video").src = url + "#t=1";
@@ -231,12 +320,16 @@ function card(job) {
     $("#topic").value = job.topic;
 
     form.elements.seconds.value = String(job.seconds);
+    narrator.value = job.voice || "off";
+    tone.value = job.tone || "auto";
+    voiceSettings();
     hint();
     $("#script").value = job.scenes?.map((s) => s.text).join("\n") || "";
     $("#custom").open = Boolean(job.scenes);
     $("#casting").value = job.casting || "auto";
     $("#lead").value = job.lead || 0;
-    directions(job.scenes || []);
+    editedScenes = job.scenes || [];
+    directions(editedScenes);
     choose(job.style);
     (job.scenes ? $("#script") : $("#topic")).focus();
   };
@@ -271,12 +364,12 @@ async function refresh() {
     for (const item of [...list.children]) if (!jobs.some((j) => "render-" + j.id === item.id)) item.remove();
     jobs.forEach((job, i) => {
       const current = document.getElementById("render-" + job.id);
-      if (current && current.dataset.status === job.status) {
+      if (current && current.dataset.status === job.status + (job.voiceScene || "")) {
         current.querySelector(".remove").disabled = running;
         return;
       }
       const item = card(job);
-      item.dataset.status = job.status;
+      item.dataset.status = job.status + (job.voiceScene || "");
       if (current) current.replaceWith(item);
       else list.insertBefore(item, list.children[i] || null);
     });
@@ -292,6 +385,8 @@ form.onsubmit = async (event) => {
   const data = {
     topic: $("#topic").value.trim(),
     style: values.style,
+    voice: narrator.value,
+    tone: tone.value,
     seconds: Number(values.seconds),
     casting: $("#casting").value,
     lead: Number($("#lead").value),
@@ -303,6 +398,7 @@ form.onsubmit = async (event) => {
       .value.trim()
       .split("\n")
       .map((line) => line.trim());
+    data.directions.forEach((d, i) => (d.suggested = suggestion(i, data.script[i])));
     if (data.script.length !== data.seconds / 5 || data.script.some((line) => !line || line.length > 95)) {
       $("#custom").open = true;
       return report($("#hint").textContent);

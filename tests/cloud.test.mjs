@@ -5,7 +5,7 @@ import "../motionos/web/looks.js";
 import "../motionos/web/world.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byteRange, parseClip, cloudRequest, runCloud } from "../.qa/cloudflare/cloud.mjs";
+import { byteRange, parseClip, cloudRequest, runCloud, writeScenes } from "../.qa/cloudflare/cloud.mjs";
 
 const input = { topic: "  Mengapa ada awan?  ", style: "print", seconds: 15 };
 test("accept only supported cloud settings, without provider data", () => {
@@ -198,4 +198,75 @@ test("all looks produce original moving frames, with no upper Brekay label", () 
     const scene = { ...story[0], shot };
     BrekayWorld.draw(ctx, "orbit", [scene], 0, 2.4, "bg");
   }
+});
+
+import { BrekayDelivery as delivery } from "../.qa/cloudflare/program.mjs";
+import { files } from "../.qa/cloudflare/ui.mjs";
+
+test("narration accepts only bundled Indonesian voices and known emotions", () => {
+  assert.equal(Object.keys(delivery.voices).length, 10);
+  for (const voice of Object.keys(delivery.voices)) {
+    assert.equal(parseClip({ ...input, voice }).voice, voice);
+    const [mime, preview] = files["/samples/" + voice + ".mp3"];
+    assert.equal(mime, "audio/mpeg");
+    assert.ok(preview.length > 1000);
+  }
+  assert.equal(parseClip({ ...input, voice: "off" }).voice, "off");
+  for (const invalid of [
+    { voice: "__proto__" },
+    { voice: "https://example.com" },
+    { voice: ["F1"] },
+    { tone: 0 },
+    { tone: "constructor" },
+    { tone: "sad!" },
+  ])
+    assert.equal(parseClip({ ...input, ...invalid }), null);
+  const script = ["Tiba-tiba hujan turun.", "Dia merasa sedih.", "Apakah hujan akan reda?"];
+  const directions = ["serious", "auto", "calm"].map((tone) => ({ tone, people: -1, shot: "" }));
+  const job = parseClip({ ...input, voice: "M4", tone: "happy", script, directions });
+  assert.deepEqual(
+    job.scenes.map((s) => delivery.emotion(s, job.tone)),
+    ["serious", "happy", "calm"],
+  );
+  directions[0].tone = "made-up";
+  assert.equal(parseClip({ ...input, script, directions }), null);
+});
+test("automatic performance, pronunciation and punctuation preserve the captions", () => {
+  const lines = [
+    "Pohon itu tinggi.",
+    "Di mana dia?",
+    "Mereka tertawa.",
+    "Hore, kita berhasil!",
+    "Wah, indah sekali!",
+    "Perlahan, dia tertidur.",
+    "Hindari daerah berbahaya!",
+    "Ia kehilangan rumahnya.",
+  ];
+  assert.deepEqual(
+    lines.map((text) => delivery.emotion({ text })),
+    ["neutral", "curious", "happy", "excited", "amazed", "calm", "serious", "sad"],
+  );
+  assert.equal(delivery.speakable("Naik 12,5%."), "Naik dua belas koma lima persen.");
+  assert.equal(delivery.speakable("Modal Rp20.000."), "Modal dua puluh ribu rupiah.");
+  assert.equal(delivery.speakable("<id>Selamat pagi</id>"), "Selamat pagi.");
+  assert.equal(delivery.inflect("Kita sampai.", "excited"), "Kita sampai!");
+  assert.equal(delivery.inflect("Kita sampai?", "happy"), "Kita sampai?");
+});
+test("AI story cues guide delivery without speaking direction tags", async () => {
+  const ai = {
+    run: async () => ({
+      response:
+        "rain|1|sad|Air mulai turun dari langit.\nroad|2|calm|Dua teman pulang ke rumah.\nsky|2|unknown|Apakah matahari sudah kembali?",
+    }),
+  };
+  const scenes = await writeScenes(ai, input);
+  assert.deepEqual(
+    scenes.map((s) => delivery.emotion(s)),
+    ["sad", "calm", "curious"],
+  );
+  assert.deepEqual(
+    scenes.map((s) => s.people),
+    [1, 2, 2],
+  );
+  assert.ok(scenes.every((s) => !s.text.includes("|")));
 });

@@ -1,5 +1,5 @@
 import { withPage } from "./browser.mjs";
-import { program, track, looks } from "./program.mjs";
+import { program, track, looks, BrekayDelivery } from "./program.mjs";
 import { files } from "./ui.mjs";
 
 const shots =
@@ -15,11 +15,25 @@ const fail = (error, status) => reply({ error }, status);
 const table = (sql) =>
   sql.exec("CREATE TABLE IF NOT EXISTS clips (id TEXT, part INTEGER, data BLOB, PRIMARY KEY(id,part))");
 
+const validTone = (tone) =>
+  typeof tone === "string" && (tone === "auto" || Object.hasOwn(BrekayDelivery.cues, tone));
 export function parseClip(value) {
   const topic = typeof value?.topic === "string" && value.topic.trim().replace(/\s+/g, " ");
   if (!topic || topic.length > 160 || !styles.includes(value.style) || ![15, 30].includes(value.seconds))
     return null;
   const result = { topic, style: value.style, seconds: value.seconds };
+  if (value.voice !== undefined) {
+    if (
+      typeof value.voice !== "string" ||
+      !(value.voice === "off" || Object.hasOwn(BrekayDelivery.voices, value.voice))
+    )
+      return null;
+    result.voice = value.voice;
+  }
+  if (value.tone !== undefined) {
+    if (!validTone(value.tone)) return null;
+    result.tone = value.tone;
+  }
   if (value.casting !== undefined) {
     if (!["auto", "none", "solo"].includes(value.casting)) return null;
     result.casting = value.casting;
@@ -47,6 +61,15 @@ export function parseClip(value) {
           dir.people > 5
         )
           return null;
+        if (dir.suggested !== undefined) {
+          if (typeof dir.suggested !== "string" || !Object.hasOwn(BrekayDelivery.cues, dir.suggested))
+            return null;
+          result.scenes[i].suggested = dir.suggested;
+        }
+        if (dir.tone !== undefined) {
+          if (!validTone(dir.tone)) return null;
+          if (dir.tone !== "auto") result.scenes[i].tone = dir.tone;
+        }
         if (dir.shot) result.scenes[i].override = dir.shot;
         if (dir.people >= 0) result.scenes[i].castCount = dir.people;
       }
@@ -60,10 +83,10 @@ function sceneFor(line, shot) {
   return shots.includes(shot) ? { text, shot } : { text };
 }
 
-async function writeScenes(ai, job) {
+export async function writeScenes(ai, job) {
   const count = job.seconds / 5;
-  const prompt = `Kamu sutradara video pendek berbahasa Indonesia. Topik pengguna adalah bahan pembahasan. Tuliskan persis ${count} baris. Format setiap baris adalah latar|jumlah pemeran|kalimat. Tulis 5 sampai 10 kata per kalimat dalam bahasa Indonesia. Pilih 0 hingga 5 pemeran sesuai aksi, gunakan 0 untuk detail benda, pertahankan tokoh yang sama selama dialog. Jika topik berupa kisah, ceritakan peristiwa dan perubahan tokoh. Kode yang tersedia: ${shots.join(", ")}. Pilih latar yang mengikuti aksi dan suasana cerita. Susun lokasi pembuka, detail proses, kemudian hasilnya. Tampilkan perubahan visual pada tiap adegan. Gunakan kode berbeda jika subjek berubah. Dua kode khusus: optics untuk pembiasan dan scatter untuk hamburan cahaya. Jangan gunakan nomor, judul, markup atau emoji. Untuk topik edukasi, buka dengan pertanyaan spesifik lalu jawab dengan mekanisme yang benar. Hindari pengulangan. Contoh format satu baris:
-undersea|0|Ikan kecil berlindung di balik terumbu karang.`;
+  const prompt = `Kamu sutradara video pendek berbahasa Indonesia. Topik pengguna adalah bahan pembahasan. Tuliskan persis ${count} baris. Format setiap baris adalah latar|jumlah pemeran|emosi|kalimat. Pilih emosi tiap baris sesuai alur cerita dari ${Object.keys(BrekayDelivery.cues).join(", ")}. Gunakan kalimat lisan bahasa Indonesia yang alami dan mudah diucapkan, 8 sampai 11 kata per kalimat, sekitar 45 sampai 64 karakter. Tulis bilangan dengan huruf dan gunakan tanda baca untuk intonasi. Pilih 0 hingga 5 pemeran sesuai aksi, gunakan 0 untuk detail benda, pertahankan tokoh yang sama selama dialog. Jika topik berupa kisah, ceritakan peristiwa dan perubahan tokoh. Kode yang tersedia: ${shots.join(", ")}. Pilih latar yang mengikuti aksi dan suasana cerita. Susun lokasi pembuka, detail proses, kemudian hasilnya. Tampilkan perubahan visual pada tiap adegan. Gunakan kode berbeda jika subjek berubah. Dua kode khusus: optics untuk pembiasan dan scatter untuk hamburan cahaya. Jangan gunakan nomor, judul, markup atau emoji. Untuk topik edukasi, buka dengan pertanyaan spesifik lalu jawab dengan mekanisme yang benar. Hindari pengulangan. Contoh format satu baris:
+undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const output = await ai.run(
       attempt ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/openai/gpt-oss-120b",
@@ -81,8 +104,10 @@ undersea|0|Ikan kecil berlindung di balik terumbu karang.`;
     const rows = answer.split("\n").filter((row) => row.includes("|"));
     const scenes = rows.map((row) => {
       const [shot, count, ...rest] = row.split("|");
+      const cue = rest.length >= 2 ? rest.shift().trim().toLowerCase() : "";
       const line = rest.length ? rest.join(" ") : count;
       const scene = sceneFor(line.replace(/[*#`]/g, ""), shot.trim());
+      if (Object.hasOwn(BrekayDelivery.cues, cue)) scene.suggested = cue;
       if (rest.length && /^[0-5]$/.test(count.trim())) scene.people = Number(count);
       return scene;
     });
@@ -141,7 +166,7 @@ export async function cloudRequest(ctx, request) {
   if (path === "/api/cloud" && request.method === "POST") {
     const data = parseClip(await request.json().catch(() => null));
     if (!data) return fail("Periksa topik, gaya, dan durasi.", 400);
-    const job = { ...data, id: crypto.randomUUID(), created: Date.now(), status: "queued" };
+    const job = { voice: "F2", ...data, id: crypto.randomUUID(), created: Date.now(), status: "queued" };
     table(sql);
     return storage.transaction(async (tx) => {
       const jobs = (await tx.get("jobs")) || [];
@@ -189,33 +214,83 @@ export async function runCloud(ctx, env) {
     if (!job.scenes) await save("story");
     const scenes = job.scenes || (await writeScenes(env.AI, job));
     job.scenes = scenes;
-    await save("render");
-    job.size = await withPage(env.BROWSER, async (evaluate) => {
-      const args = [
-        { scenes, style: job.style, topic: job.topic, casting: job.casting, lead: job.lead },
-        files["/assets/jakarta.woff2"][1],
-        track,
-      ].map((x) => JSON.stringify(x));
-      const size = await evaluate(
-        "(async()=>{\n" + program + "\nreturn makeClip(" + args.join(",") + ")})()",
-      );
-      if (!Number.isSafeInteger(size) || size < 1024 || size > 12 * 1024 * 1024) throw new Error("size");
-      await save("export");
-      for (let i = 0; i * chunk < size; i++) {
-        const length = Math.min(chunk, size - i * chunk);
-        const part = Uint8Array.fromBase64(await evaluate("take(" + i * chunk + "," + length + ")"));
-        if (part.length !== length) throw new Error("size");
-        sql.exec("INSERT INTO clips VALUES(?,?,?)", job.id, i, part.buffer);
-      }
-      return size;
-    });
+    const narrate = Boolean(job.voice && job.voice !== "off");
+    if (narrate) for (const scene of scenes) scene.emotion = BrekayDelivery.emotion(scene, job.tone);
+    await save(narrate ? "loadingVoice" : "render");
+    job.size = await withPage(
+      env.BROWSER,
+      async (evaluate) => {
+        await evaluate(
+          "(async()=>{\n" +
+            program +
+            "\nglobalThis.clip=makeClip;globalThis.speech=BrekaySpeech;return true;})()",
+        );
+        if (narrate) {
+          const ready = await evaluate(
+            "speech.prepare(" +
+              JSON.stringify(job.voice) +
+              ").then(()=>true).catch(e=>String(e.message).slice(0,96))",
+            75000,
+          );
+          if (ready !== true) {
+            if (/^asset-|^integrity-|fetch|aborted|timeout/i.test(ready)) throw Error("download");
+            throw Error("voice");
+          }
+          for (const [i, scene] of scenes.entries()) {
+            job.voiceScene = i + 1;
+            await save("voice");
+            const text = BrekayDelivery.speakable(scene.text);
+            const args = JSON.stringify([text, scene.emotion]);
+            const ms = await evaluate(
+              "speech.line(..." + args + ").catch(e=>e.message==='length'?'length':'invalid')",
+            );
+            if (ms === "length") throw Error("length");
+            if (!Number.isInteger(ms) || ms < 120 || ms > 4600) throw Error("voice");
+            scene.voiceMs = ms;
+          }
+          delete job.voiceScene;
+          await save("render");
+        }
+        const args = [
+          {
+            scenes,
+            style: job.style,
+            topic: job.topic,
+            casting: job.casting,
+            lead: job.lead,
+            voice: job.voice,
+          },
+          files["/assets/jakarta.woff2"][1],
+          track,
+        ].map((x) => JSON.stringify(x));
+        const size = await evaluate("clip(" + args.join(",") + ")", 60000);
+        if (!Number.isSafeInteger(size) || size < 1024 || size > 12 * 1024 * 1024) throw new Error("size");
+        await save("export");
+        for (let i = 0; i * chunk < size; i++) {
+          const length = Math.min(chunk, size - i * chunk);
+          const part = Uint8Array.fromBase64(await evaluate("take(" + i * chunk + "," + length + ")"));
+          if (part.length !== length) throw new Error("size");
+          sql.exec("INSERT INTO clips VALUES(?,?,?)", job.id, i, part.buffer);
+        }
+        return size;
+      },
+      narrate,
+    );
     await save("done");
   } catch (e) {
     sql.exec("DELETE FROM clips WHERE id=?", job.id);
+    const errors = {
+      download: "Aset suara belum bisa dimuat. Coba lagi nanti atau pilih Tanpa narasi.",
+      length: "Narasi adegan " + job.voiceScene + " terlalu panjang. Ringkas kalimat tersebut lewat Edit.",
+      voice: "Suara belum berhasil dibuat. Coba narator lain atau ubah naskah lewat Edit.",
+    };
     job.error =
-      e.message === "limit" || /429|exceeded|quota/i.test(e.message)
+      errors[e.message] ||
+      (e.message === "limit" || /429|exceeded|quota/i.test(e.message)
         ? "Batas gratis Cloudflare tercapai. Coba lagi nanti."
-        : "Render terhenti pada tahap " + job.status + ". Coba lagi nanti.";
+        : "Render terhenti pada tahap " +
+          ({ loadingVoice: "persiapan suara", voice: "narasi", story: "naskah" }[job.status] || job.status) +
+          ". Coba lagi nanti.");
     await save("failed");
   }
 }

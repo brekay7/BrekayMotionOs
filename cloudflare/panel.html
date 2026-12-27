@@ -10,6 +10,7 @@
     <script src="/actors.js" defer></script>
     <script src="/looks.js" defer></script>
     <script src="/world.js" defer></script>
+    <script src="/delivery.js" defer></script>
     <script src="/panel.js" defer></script>
   </head>
   <body>
@@ -68,6 +69,18 @@
             </div>
             <p class="note">Pemeran utama tetap sama. Tokoh lain masuk sesuai cerita.</p>
           </fieldset>
+          <fieldset class="narration">
+            <legend>Narasi bahasa Indonesia</legend>
+            <div class="look-controls">
+              <label>Narator<select id="narrator"></select></label>
+              <label>Emosi<select id="tone"></select></label>
+            </div>
+            <div class="audition">
+              <button type="button" id="listen-voice">Dengar contoh</button>
+              <span id="voice-tip"></span>
+              <audio id="voice-sample" preload="none"></audio>
+            </div>
+          </fieldset>
           <details id="custom">
             <summary>Naskah dan arahan adegan <span>· opsional</span></summary>
             <label for="script" id="hint"></label>
@@ -82,10 +95,10 @@
           <button id="submit" class="cta" disabled>Buat video</button>
           <p id="error" role="alert" hidden></p>
         </form>
-        <p class="note">MP4 · 720 × 1280 · 24 fps · Teks Indonesia dan SFX</p>
+        <p class="note">MP4 · 720 × 1280 · 24 fps · Teks, narasi AI opsional dan SFX</p>
         <p class="note">
-          Kuota akun mencakup 10 menit Browser Run per hari. Voice-over, karakter kustom, dan 3D tersedia di
-          studio utama saat mesin produksi aktif.
+          Kuota gratis 10 menit Browser Run per hari mencakup pembuatan suara dan video. Cantumkan label suara
+          AI saat membagikan hasil.
         </p>
       </section>
       <section class="history">

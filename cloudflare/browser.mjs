@@ -1,6 +1,6 @@
 // Cloudflare Browser Run binding. One private, blank Chromium page per export.
-// Only the bundled canvas code runs here. There is no user supplied script or URL.
-export async function withPage(binding, action) {
+// Only bundled code and verified assets run here. No user supplied script or URL.
+export async function withPage(binding, action, narration = false) {
   const base = "https://fake.host/v1/devtools/browser";
   const launch = await binding.fetch(base, { method: "POST" });
   if (launch.status === 429) throw new Error("limit");
@@ -24,8 +24,8 @@ export async function withPage(binding, action) {
   }
   ws.addEventListener("message", ({ data }) => {
     const event = JSON.parse(data);
-    // WebCodecs needs a secure origin. Supply a blank page in memory, with
-    // networking disabled by CSP, without loading a site or sending user data.
+    // WebCodecs needs a secure origin. Supply a blank page in memory.
+    // Voice jobs may fetch pinned, integrity-checked public assets only.
     if (event.method === "Fetch.requestPaused") {
       ws.send(
         JSON.stringify({
@@ -37,7 +37,12 @@ export async function withPage(binding, action) {
             responseCode: 200,
             responseHeaders: [
               { name: "Content-Type", value: "text/html" },
-              { name: "Content-Security-Policy", value: "default-src 'none'" },
+              {
+                name: "Content-Security-Policy",
+                value: narration
+                  ? "default-src 'none'; script-src blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src blob: https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://*.huggingface.co"
+                  : "default-src 'none'",
+              },
             ],
             body: btoa("<!doctype html><title>Brekay</title>"),
           },
@@ -58,9 +63,9 @@ export async function withPage(binding, action) {
   try {
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
     const page = await send("Target.attachToTarget", { targetId, flatten: true });
-    await send("Fetch.enable", {}, page.sessionId);
+    await send("Fetch.enable", { patterns: [{ urlPattern: "https://render.invalid/*" }] }, page.sessionId);
     await send("Page.navigate", { url: "https://render.invalid/" }, page.sessionId);
-    const evaluate = async (expression) => {
+    const evaluate = async (expression, timeout = 45000) => {
       const result = await send(
         "Runtime.evaluate",
         {
@@ -69,6 +74,7 @@ export async function withPage(binding, action) {
           returnByValue: true,
         },
         page.sessionId,
+        timeout,
       );
       if (result.exceptionDetails) throw new Error("canvas");
       return result.result.value;

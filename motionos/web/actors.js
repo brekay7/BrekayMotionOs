@@ -312,11 +312,14 @@ globalThis.BrekayCast = (() => {
         ball(x + 5, y, 8, blink ? 2 : 13, ink);
         if (!blink) ball(x + 7, y - 5, 3, 3, ivory);
       }
-      if (speaker && moving && sin(beat * 2.5) > 0.04) ball(175, 193, 14, 10, ink);
+      const { mouth, emotion } = plan[i];
+      const opening = mouth ? mouth[Math.min(119, Math.floor(t * 24))] : Number(sin(beat * 2.5) > 0.04);
+      if (speaker && moving && opening > 0.1) ball(175, 193, 14, 3 + 8 * opening, ink);
       else {
         c.beginPath();
         c.moveTo(158, 190);
-        c.quadraticCurveTo(175, 207, 192, 190);
+        const curve = emotion === "sad" ? 176 : emotion === "serious" ? 190 : 207;
+        c.quadraticCurveTo(175, curve, 192, 190);
         c.lineWidth = 5;
         c.strokeStyle = ink;
         c.stroke();
