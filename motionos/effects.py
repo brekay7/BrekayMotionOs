@@ -4,6 +4,7 @@ from functools import lru_cache
 from math import sin, cos, pi
 from typing import NamedTuple
 import skia as sk
+from .lookbook import LOOKS as BOOK
 from .stage import ease, paint, font, line, rr
 
 
@@ -26,6 +27,9 @@ LOOKS = {
     "blueprint": Look("98ffef", True, 0.61, "switch", 1380),
     "synthwave": Look("fc63d6", True, 1.06, "pulse", 360),
 }
+for key, (_, _, layout, _, _, _, accent, _, transition) in BOOK.items():
+    foley_type = {"page": "paper", "cut": "snap", "bounce": "pop", "split": "switch", "iris": "glass", "pan": "pulse"}.get(transition, "air")
+    LOOKS[key] = Look(accent, True, 0.9 if transition != "dissolve" else 0.55, foley_type, 510 + sum(map(ord, key)) % 480)
 ENERGY = {
     "sad": 0.4,
     "calm": 0.54,

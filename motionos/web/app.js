@@ -71,6 +71,50 @@
     "threejs",
     "blender",
   ];
+  const original = available.slice();
+  for (const [id, [, name]] of Object.entries(BrekayLooks)) {
+    styles[id] = name;
+    available.push(id);
+  }
+  const family = $("#collection");
+  const live = $("#stage-preview");
+  const liveContext = live.getContext("2d");
+  let frames,
+    drawing = false;
+  function demo(text) {
+    return BrekayWorld.plan(
+      text,
+      Array.from({ length: 6 }, (_, n) => ({ text: n === 0 ? text : "" })),
+    );
+  }
+  function animateWorld() {
+    drawing = false;
+    if (live.hidden || !frames) return;
+    const time = clip.currentTime || (clip.paused ? 1.35 : 0);
+    liveContext.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    const i = Math.min(5, Math.floor(time / 5));
+    const actor = labs.actor();
+    if (BrekayLooks[currentStyle]) BrekayWorld.draw(liveContext, currentStyle, frames, i, time % 5, "bg");
+    else liveContext.clearRect(0, 0, 720, 1280);
+    if (
+      actor &&
+      actor.framing === "full" &&
+      actor.position !== "hidden" &&
+      actor.movement !== "still" &&
+      (actor.show !== "ends" || i === 0 || i === 5) &&
+      (actor.show !== "intro" || i === 0)
+    ) {
+      const cast = BrekayCast.plan(frames, actor.show === "auto" ? "auto" : "solo");
+      BrekayCast.render(liveContext, cast, i, time % 5, actor, true);
+    }
+    if (!clip.paused) scheduleWorld();
+  }
+  function scheduleWorld() {
+    if (!drawing && !live.hidden) {
+      drawing = true;
+      requestAnimationFrame(animateWorld);
+    }
+  }
   const voices = {
     M4: "Arga",
     M1: "Bima",
@@ -161,7 +205,7 @@
       localStorage.setItem("bm:" + key, JSON.stringify(val));
     } catch {}
   }
-  let defaults = stored("preferences", { style: "cosmic", voice: "M4", draft: false });
+  let defaults = stored("preferences", { style: "bm-cinema", voice: "M4", draft: false });
   function notify(msg) {
     clearTimeout(toastTimer);
     $("#toast").textContent = msg;
@@ -215,6 +259,8 @@
   }
   function setCover() {
     const title = topic.value.trim() || "Judul videomu";
+    frames = demo(title);
+    scheduleWorld();
     $("#cover-title").textContent = title;
     $("#cover-title").style.fontSize =
       (title.length < 32
@@ -246,12 +292,19 @@
   function pickStyle(key) {
     if (!available.includes(key)) key = "cosmic";
     currentStyle = key;
+    const group = BrekayLooks[key]?.[0] || "standard";
+    if (family.value !== group || !$("#styles").firstElementChild) drawChoices(group);
+    live.hidden = false;
+    clip.style.visibility = group === "standard" ? "visible" : "hidden";
+    const track = group === "standard" ? key : "kinetic-typography";
     all(".style").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.style === key)));
     clip.onloadedmetadata = null;
     clip.preload = "none";
     clip.pause();
-    clip.poster = "/assets/" + key + ".jpg";
-    clip.src = "/assets/" + key + ".mp4";
+    clip.poster = "/assets/" + track + ".jpg";
+    clip.src = "/assets/" + track + ".mp4";
+    frames = demo(topic.value);
+    scheduleWorld();
     clip.load();
     clock();
   }
@@ -287,23 +340,54 @@
     $("#error").hidden = true;
     if (empty) topic.focus();
   }
-  $("#styles").innerHTML = available
-    .map(
-      (key) =>
-        '<button type="button" class="style" data-style="' +
-        key +
-        '"><span class="art ' +
-        key +
-        '"><img src="/assets/' +
-        key +
-        '.jpg" alt=""></span><strong>' +
-        styles[key] +
-        '</strong><i class="check">' +
-        icon("check") +
-        "</i></button>",
-    )
-    .join("");
-  all(".style").forEach((el) => (el.onclick = () => pickStyle(el.dataset.style)));
+  function drawChoices(group) {
+    family.value = group;
+    const keys =
+      group === "standard" ? original : Object.keys(BrekayLooks).filter((k) => BrekayLooks[k][0] === group);
+    $("#styles").innerHTML = keys
+      .map(
+        (key) =>
+          '<button type="button" class="style" data-style="' +
+          key +
+          '"><span class="art ' +
+          key +
+          '">' +
+          (group === "standard"
+            ? '<img src="/assets/' + key + '.jpg" alt="">'
+            : '<canvas width="252" height="156"></canvas>') +
+          "</span><strong>" +
+          styles[key] +
+          '</strong><i class="check">' +
+          icon("check") +
+          "</i></button>",
+      )
+      .join("");
+    const subjects = [
+      "sunset",
+      "undersea",
+      "sky",
+      "circuit",
+      "space",
+      "growth",
+      "storm",
+      "rainbow",
+      "night",
+      "market",
+    ];
+    all(".style").forEach((el, j) => {
+      const id = el.dataset.style;
+      el.onclick = () => pickStyle(id);
+      const canvas = el.querySelector("canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const shot = subjects[j % subjects.length];
+      ctx.setTransform(0.35, 0, 0, 0.35, 0, -147);
+      BrekayWorld.draw(ctx, id, [{ shot, text: styles[id], seed: 43, change: 1 }], 0, 2.8, "bg");
+    });
+    return keys[0];
+  }
+  family.onchange = () => pickStyle(drawChoices(family.value));
+  drawChoices("standard");
   voice.innerHTML = voiceOptions(defaults.voice);
   $(".wave").innerHTML = [7, 13, 20, 11, 6]
     .map((h, i) => '<span style="height:' + h + "px;animation-delay:-" + i * 0.12 + 's"></span>')
@@ -323,6 +407,7 @@
   sample.onpause = sample.onended = audioState;
   $("#notes-btn").onclick = () => showNotes($("#notes-area").hidden);
   $("#draft").onchange = draftButton;
+  window.addEventListener("brekay-cast", scheduleWorld);
   topic.oninput = setCover;
   window.addEventListener("resize", () => {
     if (route === "studio") setCover();
@@ -346,6 +431,8 @@
     playIcon($("#play"), !clip.paused);
   };
   clip.ontimeupdate = clock;
+  clip.addEventListener("play", scheduleWorld);
+  clip.addEventListener("seeked", scheduleWorld);
   $("#scrub").oninput = (e) => {
     const t = +e.target.value;
     if (clip.readyState === 0) {

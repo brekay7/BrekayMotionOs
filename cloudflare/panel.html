@@ -7,6 +7,9 @@
     <link rel="icon" href="/assets/logo.svg" />
     <link rel="stylesheet" href="/studio.css" />
     <link rel="stylesheet" href="/panel.css" />
+    <script src="/actors.js" defer></script>
+    <script src="/looks.js" defer></script>
+    <script src="/world.js" defer></script>
     <script src="/panel.js" defer></script>
   </head>
   <body>
@@ -31,12 +34,19 @@
           ></textarea>
           <fieldset>
             <legend>Gaya visual</legend>
-            <div class="choices">
-              <label
-                ><input type="radio" name="style" value="orbit" checked /><i class="orbit"></i>Orbit</label
-              >
-              <label><input type="radio" name="style" value="print" /><i class="print"></i>Cetak</label>
-              <label><input type="radio" name="style" value="neon" /><i class="neon"></i>Neon</label>
+            <div class="look-controls">
+              <select id="family" aria-label="Koleksi gaya"></select>
+              <select id="look" name="style" aria-label="Gaya visual"></select>
+            </div>
+            <div class="live-look">
+              <canvas id="scene" width="360" height="640" aria-label="Pratinjau animasi"></canvas>
+              <div>
+                <b id="look-name"></b>
+                <p id="look-detail"></p>
+                <span id="scene-info"></span>
+                <button type="button" id="toggle-motion">Jeda</button>
+                <button type="button" id="next-look">Gaya berikutnya →</button>
+              </div>
             </div>
           </fieldset>
           <fieldset>
@@ -46,8 +56,20 @@
               <label><input type="radio" name="seconds" value="30" />30 detik</label>
             </div>
           </fieldset>
+          <fieldset>
+            <legend>Karakter</legend>
+            <div class="look-controls">
+              <select id="casting" aria-label="Jumlah pemeran">
+                <option value="auto">Otomatis · 0–5</option>
+                <option value="solo">Satu pemeran</option>
+                <option value="none">Tanpa karakter</option>
+              </select>
+              <select id="lead" aria-label="Pemeran utama"></select>
+            </div>
+            <p class="note">Pemeran utama tetap sama. Tokoh lain masuk sesuai cerita.</p>
+          </fieldset>
           <details id="custom">
-            <summary>Naskah sendiri <span>· opsional</span></summary>
+            <summary>Naskah dan arahan adegan <span>· opsional</span></summary>
             <label for="script" id="hint"></label>
             <textarea
               id="script"
@@ -55,14 +77,15 @@
               maxlength="580"
               placeholder="Kosongkan agar AI menulis naskah."
             ></textarea>
+            <div id="directions"></div>
           </details>
           <button id="submit" class="cta" disabled>Buat video</button>
           <p id="error" role="alert" hidden></p>
         </form>
         <p class="note">MP4 · 720 × 1280 · 24 fps · Teks Indonesia dan SFX</p>
         <p class="note">
-          Kuota akun mencakup 10 menit Browser Run per hari. Voice-over, karakter, dan 3D tersedia di studio
-          utama saat mesin produksi aktif.
+          Kuota akun mencakup 10 menit Browser Run per hari. Voice-over, karakter kustom, dan 3D tersedia di
+          studio utama saat mesin produksi aktif.
         </p>
       </section>
       <section class="history">

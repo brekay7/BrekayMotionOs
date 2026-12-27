@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 from .models import MODELS, ROOT
+from .lookbook import LOOKS
 from .project import validate
 
 LIBRARY = ROOT / "library"
@@ -18,6 +19,7 @@ STYLES = (
     "threejs",
     "blender",
     "orbital",
+    *LOOKS,
 )
 
 

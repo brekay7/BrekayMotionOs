@@ -86,10 +86,10 @@ class Scene:
         )
 
 
-def model(c, blink=False, mouth=0, yaw=0, emotion="neutral"):
+def model(c, blink=False, mouth=0, yaw=0, emotion="neutral", torso=False):
     keys = ("hair", "glasses", "mood", "outfit", "skin", "hairColor", "shirt", "accent")
     return render(
-        *(c[k] for k in keys), blink, mouth, yaw, c.get("framing") == "full", emotion
+        *(c[k] for k in keys), blink, mouth, yaw, c.get("framing") == "full", emotion, torso
     )
 
 
@@ -108,25 +108,27 @@ def render(
     yaw,
     full=False,
     emotion="neutral",
+    torso=False,
 ):
     scene = Scene(full)
     ball = scene.ball
     ivory = "#fff4de"
     if full:
-        denim = "#343855"
-        ball(160, 375, -7, 65, 42, 39, denim)
-        for sign in (-1, 1):
-            x = 160 + sign * 38
-            ball(160 + sign * 33, 431, -7, 28, 88, 29, denim, -sign * 5)
-            ball(x, 486, -5, 27, 12, 29, "#535974")
-            ball(x + sign * 5, 517, 12, 37, 23, 43, a)
-            ball(x + sign * 5, 531, 14, 39, 10, 44, ivory)
-            for y in (505, 513):
-                ball(x, y, 52 if y == 513 else 47, 12, 2, 3, ivory)
-            ball(160 + sign * 97, 364, 2, 19, 25, 19, skin)
-            ball(160 + sign * 84, 360, 14, 9, 13, 9, skin, -sign * 25)
-            ball(160 + sign * 76, 293, -6, 23, 73, 28, b, -sign * 21)
-            ball(160 + sign * 94, 341, -4, 23, 13, 25, a, -sign * 15)
+        if not torso:
+            denim = "#343855"
+            ball(160, 375, -7, 65, 42, 39, denim)
+            for sign in (-1, 1):
+                x = 160 + sign * 38
+                ball(160 + sign * 33, 431, -7, 28, 88, 29, denim, -sign * 5)
+                ball(x, 486, -5, 27, 12, 29, "#535974")
+                ball(x + sign * 5, 517, 12, 37, 23, 43, a)
+                ball(x + sign * 5, 531, 14, 39, 10, 44, ivory)
+                for y in (505, 513):
+                    ball(x, y, 52 if y == 513 else 47, 12, 2, 3, ivory)
+                ball(160 + sign * 97, 364, 2, 19, 25, 19, skin)
+                ball(160 + sign * 84, 360, 14, 9, 13, 9, skin, -sign * 25)
+                ball(160 + sign * 76, 293, -6, 23, 73, 28, b, -sign * 21)
+                ball(160 + sign * 94, 341, -4, 23, 13, 25, a, -sign * 15)
         ball(160, 303, -4, 77, 87, 46, b)
         if outfit == "hoodie":
             ball(160, 337, 33, 42, 18, 8, b)

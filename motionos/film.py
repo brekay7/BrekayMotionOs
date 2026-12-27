@@ -69,6 +69,10 @@ def frames_key(scene, cues):
         key.update(FLIP.read_bytes())
     if "style" in scene:
         from .styles import STAGES
+        from .lookbook import LOOKS
+        if scene["style"] in LOOKS or scene.get("character"):
+            for part in ("animation/world.mjs", "motionos/lookbook.py", "motionos/web/looks.js", "motionos/web/world.js", "motionos/web/actors.js"):
+                key.update((ROOT / part).read_bytes())
 
         if scene["style"] in STAGES:
             key.update((ROOT / "motionos/styles.py").read_bytes())

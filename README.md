@@ -6,13 +6,13 @@ Studio web untuk membuat video vertikal 30 detik dengan narasi AI bahasa Indones
 
 [Persiapan produksi](#persiapan-produksi) · [Masterplan](docs/BREKAY_MOTIONOS_MASTERPLAN.md) · [PRD](docs/PRD.md)
 
-Untuk merender tanpa komputer produksi, gunakan [Render Cloud](https://brekaymotion.web.id/cloud). Mode ini membuat MP4 15 atau 30 detik, 720p, dengan teks Indonesia dan SFX. Voice-over dan karakter tetap di studio utama.
+Untuk merender tanpa komputer produksi, gunakan [Render Cloud](https://brekaymotion.web.id/cloud). Mode ini membuat MP4 15 atau 30 detik, 720p, dengan teks Indonesia dan SFX. Pilih **Karakter → Otomatis** untuk menampilkan nol sampai lima pemeran per adegan. Voice-over dan profil khusus ada di studio utama.
 
 [Akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) · [Panduan deployment Cloudflare](cloudflare/README.md)
 
 ## Mengarahkan adegan
 
-1. Pilih satu dari delapan gaya utama. Tekan **SFX** di pemutar untuk mendengar contoh efek suara. Tombol itu hanya mengatur pratinjau.
+1. Pilih koleksi dan gaya. Studio utama memiliki 53 gaya berlatar dinamis dan delapan gaya klasik. Tekan **SFX** di pemutar untuk mendengar contoh efek suara. Tombol itu hanya mengatur pratinjau.
 2. Pilih karakter dan narator. Di **Voice Studio → Emosi dan ekspresi**, pilih **Otomatis** untuk menyesuaikan intonasi, tempo, mimik, dan gerak dari kata kunci, tanda baca, serta posisi adegan. Pilihan manual mencakup Netral, Penasaran, Ceria, Antusias, Takjub, Tenang, Serius, dan Sedih.
 3. Aktifkan **Tinjau naskah dulu** untuk mendengar setiap kalimat, mengatur emosi per adegan atau memadukan gaya. Pilih **Ikuti video** agar adegan ikut berubah saat gaya utama diganti. Saat disimpan, pilihan emosi otomatis dicatat sebagai arahan spesifik agar bisa dipakai lagi. Pilih **Otomatis** kembali untuk menghitung ulang setelah menyunting teks.
 4. Render versi baru dan tinjau pelafalan, takarir, serta fakta. Unduh MP4 atau masing-masing trek dari **Proyek saya**.
@@ -20,6 +20,14 @@ Untuk merender tanpa komputer produksi, gunakan [Render Cloud](https://brekaymot
 Brekay mengatur percepatan dan perlambatan, jeda antarbaris judul, paralaks, cahaya, bayangan, jejak gerak dan transisi sesuai gaya. SFX stereo berupa gesekan kertas, ketukan kayu, bunyi kaca, klik, pop atau sapuan udara disintesis lokal mengikuti waktu gerak. Volume musik dan efek turun selama narasi. Lihat `storyboard.json` untuk waktu dan jenis efek pada setiap adegan.
 
 Three.js dan Blender memakai animasi 3D berulang yang dirender sebelumnya. Frame transparan sudah disertakan sehingga pengguna tidak memerlukan Blender untuk membuat episode. Untuk membuat ulang aset, jalankan `python animation/build_loops.py threejs` dengan Chromium dan dependensi npm, atau `python animation/build_loops.py blender` dengan Blender 4.3 dan FFmpeg. Bersihkan hanya cache aset terkait di `.qa/blender/` jika mengubah adegan Blender. Jalankan `python -m motionos.webassets --only blender` atau ganti nama gaya untuk memperbarui contoh.
+
+## Gaya, latar, dan gerak
+
+Katalog dinamis memuat 3 gaya Brekay serta 17 interpretasi [Bang Motion](https://github.com/bangtutorial/bang-motion), 16 interpretasi [templat visual Remotion](https://www.remotion.dev/templates), dan 17 interpretasi [HyperFrames](https://github.com/heygen-com/hyperframes). Semua menggunakan Canvas milik Brekay. Katalog ini tidak memuat seluruh ekosistem templat atau menjalankan proyek pihak ketiga. Setiap gaya mengatur komposisi, warna dan gerak. Render Cloud juga memakai tipografi dan transisi dari katalog. Studio utama mempertahankan judul, takarir dan transisi khususnya.
+
+Di studio utama pilih profil **Seluruh tubuh**, gerak aktif dan tampilan otomatis. Tokoh utama mempertahankan profilnya, sedangkan pemeran pendukung berasal dari koleksi ilustrasi. Arahan seperti “Nara berjalan sendiri”, “dua sahabat berbincang”, “mereka bertiga menunjuk pelangi” atau “lima anak melambai” mengatur jumlah dan gerak. Kata ganti seperti “mereka” dapat meneruskan kelompok terakhir. Pratinjau memakai ilustrasi sederhana. Saat render, profil utama memakai wajah dan kostum yang tersimpan. Mode potret dan gerak diam mempertahankan satu profil.
+
+Untuk memilih pemeran dan latar per adegan, buka **Render Cloud → Naskah dan arahan adegan**. Gunakan satu baris untuk setiap lima detik. Pilih nomor untuk melihat adegan, lalu tentukan latar dan jumlah pemeran. Pilihan jumlah per adegan aktif dalam mode otomatis. Video lama perlu dirender ulang untuk memakai perubahan ini.
 
 ## Studio Karakter dan Voice Studio
 
@@ -45,7 +53,7 @@ Server menyimpan koleksi di `outputs/.studio/characters.json` setelah ada peruba
 Di panel Codex, pilih **+ → Desktop**. Buka Chrome di komputer Cloud dan ketik `http://127.0.0.1:3000/`. Alamat ini hanya dapat dijangkau dari komputer Cloud tersebut. Jika server sudah berhenti, buka pengelola berkas Cloud, masuk ke `/workspace`, lalu klik dua kali **Brekay MotionOS.desktop**. Pintasan menjalankan server lokal sesuai kebutuhan tanpa mengaktifkan akses jaringan luar. Selama mesin Cloud aktif, penulisan naskah, sintesis lokal dan render berlangsung di mesin yang sama. Produksi sehari-hari cukup melalui peramban.
 
 1. **Studio** — ganti topik contoh atau gunakan **Acak ide**. Tambahkan hingga enam baris fakta di **Tambah catatan**. Setiap baris dapat memuat sampai 500 karakter.
-2. **Gaya visual** — pilih Kosmik, Kinetik, Papercut, Pop Art, Blueprint, Synthwave, Three.js 3D, atau Blender 3D. Putar contoh gerak dan tekan **Dengar** untuk mencoba suara. Pratinjau gaya menampilkan topik dengan latar bergerak dan SFX opsional. Hasil akhir menampilkan judul setiap adegan, narasi, musik, efek, dan takarir. Tiap gaya memakai ilustrasi tematik yang sama untuk berbagai topik.
+2. **Gaya visual** — pilih koleksi, lalu pilih kartu gaya. Klik putar untuk melihat perkiraan gerak dari topik. Pada 53 gaya dinamis, latar mengikuti setiap kalimat naskah saat dirender. Delapan gaya klasik tetap menggunakan ilustrasi tematik.
 3. **Generate video** — menghasilkan satu video vertikal 30 detik. Aktifkan **Tinjau naskah dulu** untuk membuat enam adegan yang bisa disunting sebelum render. Draf dapat disimpan sebagai versi tersendiri. Topik Bulan dan langit biru bawaan memakai naskah yang telah disunting jika kolom catatan kosong. Topik lain memakai Qwen3 lokal.
 4. **Antrean** — periksa tahap produksi, batalkan pekerjaan atau ulangi pekerjaan yang gagal. Proses berjalan satu per satu selama server dan mesin aktif. Menutup tab tidak membatalkan pekerjaan. Setelah mulai ulang, server melanjutkan antrean tunggu dan menandai produksi yang terputus agar dapat dicoba lagi.
 5. **Proyek saya** — cari versi, putar video per adegan dan unduh MP4, WAV, SRT atau JSON. Ubah judul dan narasi, lalu pilih **Render versi baru**. Judul terdiri dari 2–35 karakter. Tiap kalimat narasi berisi 3–15 kata, panjangnya 8–100 karakter dan diakhiri tanda baca. Pilih **Simpan draf baru** sebelum meninggalkan halaman jika ingin menyimpan edit tanpa merender.

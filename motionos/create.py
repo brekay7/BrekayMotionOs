@@ -19,6 +19,7 @@ from .film import render, subtitles, CACHE
 from .master import mux, review
 from .models import ROOT, WRITER, REV, TTS_REV
 from .motion import frame
+from . import lookbook
 from .project import read, skills
 from .score import mix
 from .viewer import viewer, library
@@ -50,6 +51,7 @@ def storyboard(story, style):
         "blender": ["Susunan balok spektrum berputar"] * 6,
         "kinetic-typography": ["Bidang radial", "Gelombang", "Bingkai berputar"] * 2,
     }
+    actions.update({k: [f"{v[1]} · {s['headline']}" for s in story["scenes"]] for k, v in lookbook.LOOKS.items()})
     return {
         "style": style,
         "fps": 60,
@@ -101,6 +103,7 @@ def documents(out, story, board, voice, writer, character, speech):
     )
     (out / "art-direction.md").write_text(
         "\n".join(
+            lookbook.guide(selected) if selected in lookbook.LOOKS else
             (ROOT / "skills" / selected / "SKILL.md").read_text()
             for selected in dict.fromkeys(s["style"] for s in board["scenes"])
         )
@@ -162,6 +165,7 @@ def picture(out, story, board, caps, character):
             {
                 **scene,
                 "next_style": next_style,
+                "context": story if scene["style"] in lookbook.LOOKS or character else None,
                 "character": character,
                 "mouth": mouth.tolist(),
             },
@@ -251,6 +255,7 @@ def create(args):
     if not args.draft_only:
         voices.require(speech)
     catalog = skills()
+    catalog.update({key: {"version": lookbook.VERSION} for key in lookbook.LOOKS})
     if not args.draft_only:
         if any(not shutil.which(x) for x in ["ffmpeg", "ffprobe"]):
             raise ValueError("FFmpeg dan FFprobe diperlukan")

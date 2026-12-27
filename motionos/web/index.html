@@ -9,6 +9,9 @@
     <link rel="stylesheet" href="/studio.css" />
     <link rel="preload" href="/assets/jakarta.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/studios.css" />
+    <script src="/actors.js" defer></script>
+    <script src="/looks.js" defer></script>
+    <script src="/world.js" defer></script>
     <script src="/studios.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
@@ -108,6 +111,13 @@ Kenapa bentuk Bulan berubah?</textarea
               </div>
               <div class="group">
                 <div id="style-label" class="label">Gaya visual</div>
+                <select id="collection" aria-label="Koleksi gaya visual">
+                  <option value="standard">Studio klasik</option>
+                  <option>Brekay</option>
+                  <option>Bang Motion</option>
+                  <option>Remotion</option>
+                  <option>HyperFrames</option>
+                </select>
                 <div id="styles" role="group" aria-labelledby="style-label"></div>
               </div>
               <div class="group">
@@ -165,8 +175,8 @@ Kenapa bentuk Bulan berubah?</textarea
               </div>
               <div id="player">
                 <video id="clip" muted playsinline preload="none" poster="/assets/cosmic.jpg"></video>
+                <canvas id="stage-preview" width="360" height="640" hidden></canvas>
                 <div class="cover" aria-hidden="true">
-                  <div class="mini-brand"><img src="/assets/logo.svg" alt="" />Brekay</div>
                   <div id="cover-title"></div>
                   <img id="host" alt="" hidden />
                 </div>

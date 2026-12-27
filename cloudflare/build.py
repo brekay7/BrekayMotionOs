@@ -28,9 +28,12 @@ def render_bundle():
     )
     mux = HERE.parent / "node_modules/mp4-muxer"
     program = "/*" + (mux / "LICENSE").read_text() + "*/\n"
+    from motionos.lookbook import LOOKS
+    program += (WEB / "actors.js").read_text() + "\n"
+    program += (WEB / "looks.js").read_text() + "\n" + (WEB / "world.js").read_text() + "\n"
     program += (mux / "build/mp4-muxer.js").read_text() + "\n" + (HERE / "canvas.js").read_text()
     (OUT / "program.mjs").write_text(
-        "export const program=" + json.dumps(program)
+        "export const looks=" + json.dumps(LOOKS) + ";\nexport const program=" + json.dumps(program)
         + ",track=" + json.dumps(base64.b64encode(audio).decode()) + ";\n"
     )
     for name in ("browser.mjs", "cloud.mjs"):
@@ -48,6 +51,9 @@ def build():
                 "index.html",
                 "studio.css",
                 "studios.css",
+                "actors.js",
+                "looks.js",
+                "world.js",
                 "app.js",
                 "studios.js",
                 "assets/logo.svg",

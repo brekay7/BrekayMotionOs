@@ -6,6 +6,7 @@ import skia as sk
 import numpy as np
 from .scenery import space, paper
 from .styles import STAGES
+from . import lookbook
 from . import effects
 from .stage import color, paint, line, text, rr, ease, spring, font, grad
 
@@ -390,7 +391,9 @@ def frame(
 ):
     surface = sk.Surface(1080, 1920)
     c = surface.getCanvas()
-    if style == "cosmic":
+    if style in lookbook.LOOKS:
+        ink = lookbook.background(c, story, style, index, t)
+    elif style == "cosmic":
         space(c, index, t)
         ink = PAPER
     elif style == "papercut":
@@ -419,10 +422,10 @@ def frame(
             t,
             mouth,
             story["scenes"][index].get("emotion", "neutral"),
+            story=story,
         )
         c.restore()
     headline(c, scene["headline"], t, ink, look, power, hits)
-    text(c, "Brekay", 540, 199, 49, ink, 800, 0.97)
     if not cover:
         for j in range(6):
             x = 391 + 51 * j

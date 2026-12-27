@@ -22,7 +22,7 @@ SHAPES = {
     "mood": ("friendly", "bright", "calm"),
     "position": ("left", "right", "center", "hidden"),
     "movement": ("lively", "soft", "still"),
-    "show": ("all", "ends", "intro"),
+    "show": ("auto", "all", "ends", "intro"),
 }
 COLORS = ("skin", "hairColor", "shirt", "accent")
 BASE = dict(
@@ -35,7 +35,7 @@ BASE = dict(
     mood="friendly",
     position="left",
     movement="soft",
-    show="all",
+    show="auto",
     size=27,
     skin="#e8a174",
     hairColor="#322536",
@@ -153,7 +153,7 @@ def change(root, data):
         return dict(characters=rows, id=ident)
 
 
-def avatar(c, blink=False, mouth=0, emotion="neutral"):
+def avatar(c, blink=False, mouth=0, emotion="neutral", torso=False):
     """Render the vector host in a full-length or portrait composition."""
     full = c.get("framing") == "full"
     height = 560 if full else 320
@@ -200,19 +200,20 @@ def avatar(c, blink=False, mouth=0, emotion="neutral"):
             6,
         )
     if full:
-        path("M98 351H222L226 493L177 496L160 405L143 496L94 493Z", "#363a59", 6)
-        for flip in ("translate(0 0)", "translate(320 0) scale(-1 1)"):
-            svg.append(f'<g transform="{flip}">')
-            line("M105 392l-2 70", 4, "#606680")
-            path("M92 479L145 482V505H92Z", "#4a5073", 5)
-            path("M99 500L141 501L145 532H68Q64 508 99 500Z", a, 5)
-            path("M68 523H145V537H68Q61 530 68 523Z", "#fff8e9", 5)
-            line("M91 506l6 6M104 503l6 6", 4, "#fff8e9")
-            path("M46 343Q32 381 53 388Q71 396 80 370L76 343Z", s, 5)
-            line("M71 364q-10 10 1 16", 4)
-            path("M128 221Q63 225 38 341L83 355L116 286Z", b, 6)
-            path("M39 326L89 341L83 357L35 343Z", a, 5)
-            svg.append("</g>")
+        if not torso:
+            path("M98 351H222L226 493L177 496L160 405L143 496L94 493Z", "#363a59", 6)
+            for flip in ("translate(0 0)", "translate(320 0) scale(-1 1)"):
+                svg.append(f'<g transform="{flip}">')
+                line("M105 392l-2 70", 4, "#606680")
+                path("M92 479L145 482V505H92Z", "#4a5073", 5)
+                path("M99 500L141 501L145 532H68Q64 508 99 500Z", a, 5)
+                path("M68 523H145V537H68Q61 530 68 523Z", "#fff8e9", 5)
+                line("M91 506l6 6M104 503l6 6", 4, "#fff8e9")
+                path("M46 343Q32 381 53 388Q71 396 80 370L76 343Z", s, 5)
+                line("M71 364q-10 10 1 16", 4)
+                path("M128 221Q63 225 38 341L83 355L116 286Z", b, 6)
+                path("M39 326L89 341L83 357L35 343Z", a, 5)
+                svg.append("</g>")
         path("M91 259Q93 224 131 218H189Q227 224 229 259L236 368Q160 392 84 368Z", b, 6)
         path("M87 352Q160 373 233 352L236 368Q160 392 84 368Z", ink, 0, ink, 0.18)
         if c["outfit"] == "hoodie":
@@ -364,7 +365,7 @@ def portrait(svg):
     return surface.makeImageSnapshot()
 
 
-def draw(canvas, c, index, t, mouth, emotion="neutral"):
+def draw(canvas, c, index, t, mouth, emotion="neutral", story=None):
     if (
         not c
         or c["position"] == "hidden"
@@ -376,13 +377,19 @@ def draw(canvas, c, index, t, mouth, emotion="neutral"):
     strength, tilt = CUES[emotion][-2:]
     f = index * 300 + t
     blink = motion > 0 and (f + 50) % 193 < 7
+    rig = bool(story and motion and c.get("framing") == "full")
     if c.get("dimension") == "3d":
         from .clay import model
 
         yaw = 2 * round(motion * 3 * sin(f * 0.021))
-        image = model(c, blink, mouth if motion else 0, yaw, emotion)
+        image = model(c, blink, mouth if motion else 0, yaw, emotion, torso=rig)
     else:
-        image = portrait(avatar(c, blink, mouth if motion else 0, emotion))
+        image = portrait(avatar(c, blink, mouth if motion else 0, emotion, torso=rig))
+    if rig:
+        from .lookbook import cast_layer
+
+        cast_layer(canvas, story, index, t, c, image)
+        return
     width = c["size"] * 10.8
     height = width * image.height() / image.width()
     x = {"left": 55 + width / 2, "right": 948 - width / 2, "center": 510}[c["position"]]

@@ -70,7 +70,7 @@ window.brekayStudios = function ({
   const remember = () => storeItem("presenter", { id: cast?.id, speech: spec });
   function frame(i) {
     $("#host").hidden =
-      !cast ||
+      !cast || (cast.framing==="full" && cast.movement!=="still") ||
       cast.position === "hidden" ||
       (cast.show === "ends" && i !== 0 && i !== 5) ||
       (cast.show === "intro" && i !== 0);
@@ -89,6 +89,7 @@ window.brekayStudios = function ({
       img.className = cast.movement;
     }
     frame(Math.floor($("#clip").currentTime / 5));
+    window.dispatchEvent(new Event("brekay-cast"));
     $("#voice").innerHTML =
       (cloud(spec) ? `<option value="cloud" selected>${engines[spec.engine]}</option>` : "") +
       voiceOptions(spec.voice);
@@ -113,7 +114,7 @@ window.brekayStudios = function ({
     catalogKey = key;
     if (first) {
       const saved = stored("presenter", null);
-      cast = find(saved?.id) || null;
+      cast = find(saved ? saved.id : "arga") || null;
       if (saved?.speech && engines[saved.speech.engine]) spec = saved.speech;
     } else if (cast) {
       const next = find(cast.id);
@@ -264,7 +265,7 @@ window.brekayStudios = function ({
     outfit: ["Busana", { jacket: "Jaket", hoodie: "Hoodie", tee: "Kaus", collar: "Kemeja" }],
     position: ["Posisi", { left: "Kiri", right: "Kanan", center: "Tengah", hidden: "Hanya suara" }],
     movement: ["Gerakan", { soft: "Lembut", lively: "Aktif", still: "Diam" }],
-    show: ["Tampil di", { all: "Semua adegan", ends: "Awal dan akhir", intro: "Pembuka" }],
+    show: ["Tampil di", { auto:"Otomatis · sesuai cerita", all: "Solo · semua adegan", ends: "Awal dan akhir", intro: "Pembuka" }],
   };
   const colors = {
     skin: ["Kulit", "#ffd4b4", "#f6b48e", "#e8a174", "#c67e53", "#985839", "#693c30"],
@@ -673,6 +674,7 @@ window.brekayStudios = function ({
     open,
     leave,
     selection,
+    actor:()=>cast,
     frame,
     sceneControls,
     bindScene,

@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "5.2.6",
+    "@napi-rs/canvas": "0.1.88",
     "mp4-muxer": "5.2.2",
     "three": "0.180.0"
   },
