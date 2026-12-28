@@ -2,7 +2,7 @@
 
 ## Render Cloud tanpa komputer produksi
 
-Buka [Render Cloud](https://brekaymotion.web.id/cloud) dan masuk dengan kata sandi studio. Tulis topik, pilih gaya dan durasi 15 atau 30 detik, lalu pilih **Buat video**. Setelah tugas muncul di **Hasil render**, tab boleh ditutup. Buka halaman yang sama untuk memutar, mengunduh, mengedit, atau menghapus hasil. Periksa akurasi naskah AI sebelum publikasi. Untuk mengatur sendiri setiap adegan, tulis satu baris per lima detik di **Naskah dan arahan adegan**. Pilih nomor adegan untuk meninjau gerak. Tentukan latar dari 33 pilihan atau biarkan otomatis. Dalam mode **Otomatis**, pilih 0–5 orang per baris jika hasil tafsiran naskah kurang tepat. Mode **Satu pemeran** dan **Tanpa karakter** berlaku untuk seluruh video.
+Buka [Render Cloud](https://brekaymotion.web.id/cloud) dan masuk dengan kata sandi studio. Tulis topik, pilih gaya dan durasi 15 atau 30 detik, lalu pilih **Buat video**. Setelah tugas muncul di **Hasil render**, tab boleh ditutup. Buka halaman yang sama untuk memutar, mengunduh, mengedit, atau menghapus hasil. Periksa akurasi naskah AI sebelum publikasi. Untuk mengatur sendiri setiap adegan, tulis satu baris per lima detik di **Naskah dan arahan adegan**. Pilih nomor adegan untuk meninjau gerak. Tentukan latar dari 33 pilihan atau biarkan otomatis. Mode **Otomatis** mendukung 2–5 orang per adegan dalam dialog dan 0–5 orang dengan narator tunggal atau tanpa narasi. **Satu pemeran** dan **Tanpa karakter** berlaku untuk seluruh video dan mengalihkan dialog ke narator tunggal.
 
 Domain utama `brekaymotion.web.id` terhubung ke Worker `brekay-motionos` lewat Custom Domains. Gunakan [akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) selama aktivasi DNS atau penerbitan sertifikat. Kedua alamat menggunakan penyimpanan yang sama dan memerlukan login terpisah. Pertahankan alamat workers.dev untuk koneksi mesin produksi.
 
@@ -12,13 +12,25 @@ Topik, naskah, dan video mode cloud disimpan di Cloudflare hingga dihapus. Maksi
 
 Pada Workers Free, [Browser Run](https://developers.cloudflare.com/browser-run/limits/) menyediakan 10 menit waktu browser per akun per hari dan [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) 10.000 neuron per hari. Durasi penggunaan browser berbeda dari durasi video. Batas Workers dan Durable Objects juga berlaku. Jika kuota habis, tunggu hingga diatur ulang. Mesin berjalan sesuai permintaan.
 
-## Narasi bahasa Indonesia
+## Dialog dan narasi bahasa Indonesia
 
-Di **Narasi bahasa Indonesia**, pilih satu dari sepuluh narator dan tekan **Dengar contoh**. Contoh ini memakai rekaman sintetis yang sudah disiapkan. Memutarnya tidak memakai kuota Browser Run. Setelan awal untuk video baru adalah Nara dengan emosi otomatis. **Tanpa narasi** mempertahankan SFX dan melewati seluruh proses sintesis. Video lama tetap sama sampai dirender ulang.
+Video baru di panel memakai **Mode suara → Dialog karakter**. Tulis topik dan biarkan naskah kosong agar AI membuat percakapan. Pilih **Suara tiap karakter** untuk mencoba sepuluh suara lewat tombol **Dengar**. Arga, Nara, Damar, Alya dan Wira selalu memakai suara yang berbeda. Memilih suara yang sudah digunakan akan menukar suara dua karakter. Pilihan disimpan bersama video dan dipulihkan saat memilih **Edit**. Memutar sampel tidak memakai kuota Browser Run.
 
-Dalam mode otomatis, Workers AI menyarankan emosi untuk tiap kalimat naskah yang dibuatnya. Tanda baca dan kata kunci Indonesia memberi petunjuk tambahan, termasuk untuk naskah manual. Arahkan sendiri lewat **Naskah dan arahan adegan**. Pilihan per adegan diutamakan, kemudian pilihan seluruh video, lalu penafsiran otomatis. Pilih salah satu dari netral, penasaran, ceria, antusias, takjub, tenang, serius dan sedih. Sistem menyesuaikan kecepatan pembacaan, tinggi nada, tekanan dan jeda. Hasilnya bisa berbeda antarprofil. Tinjau pengucapan nama dan singkatan sebelum publikasi.
+Untuk mengarahkan dialog sendiri, buka **Naskah dan arahan adegan → Isi contoh dialog**. Tulis tiga baris untuk 15 detik atau enam baris untuk 30 detik. Tiap baris berdurasi lima detik dengan satu atau dua giliran bicara. Gunakan 3–5 kata pendek per giliran dan maksimal 95 karakter per baris termasuk nama. Tanpa nama, pemeran utama dan satu teman bergantian. Contoh video 15 detik berikut melibatkan tiga tokoh.
 
-Setiap baris mendapat lima detik. Gunakan sekitar 8–11 kata pendek per baris. Jika kalimat terlalu panjang untuk dibacakan dengan jelas, pilih **Edit** dan ringkas baris yang ditandai. Render dengan VO tidak akan diam-diam disimpan tanpa narasi. SFX mengecil saat narator berbicara. Gerakan mulut memakai amplitudo suara.
+```text
+Nara: Hujan lagi? | Arga: Tenang, sebentar lagi reda.
+Arga: Lihat ke langit! | Nara: Wah, ada pelangi!
+Nara: Kita ke sana, yuk! | Damar: Ayo, ikuti aku!
+```
+
+Nama pembicara tampil bersama takarir. Hanya ucapannya yang dibacakan. Atur emosi pembicara dan penjawab lewat menu bernama masing-masing. Gerak alis, mata, kepala dan tangan mengikuti emosi, termasuk reaksi pendengar. Pratinjau memperkirakan waktu bicara. Di MP4, pergantian pembicara dan takarir mengikuti waktu audio setiap ucapan, sementara bukaan mulut mengikuti amplitudo suara. Pratinjau dan video baru tidak menampilkan nomor adegan di bagian atas.
+
+Untuk narasi tunggal, pilih nama narator pada **Mode suara** dan tekan **Dengar contoh**. **Tanpa narasi** mempertahankan SFX dan melewati sintesis suara. Video lama tetap sama sampai dirender ulang.
+
+Dalam mode otomatis, Workers AI menyarankan emosi untuk tiap kalimat naskah yang dibuatnya. Tanda baca dan kata kunci Indonesia memberi petunjuk tambahan, termasuk untuk naskah manual. Arahkan sendiri lewat **Naskah dan arahan adegan**. Pilihan per ucapan diutamakan, kemudian pilihan seluruh video, lalu penafsiran otomatis. Pilih salah satu dari netral, penasaran, ceria, antusias, takjub, tenang, serius dan sedih. Sistem menyesuaikan kecepatan pembacaan, tinggi nada, tekanan dan jeda. Hasilnya bisa berbeda antarprofil. Tinjau pengucapan nama dan singkatan sebelum publikasi.
+
+Untuk narator tunggal, gunakan sekitar 8–11 kata pendek per baris. Jika kalimat terlalu panjang untuk dibacakan dengan jelas, pilih **Edit** dan ringkas baris yang ditandai. Render dengan VO tidak akan diam-diam disimpan tanpa narasi. Volume SFX mengecil saat ada ucapan.
 
 ### Mesin suara dan privasi
 

@@ -61,6 +61,9 @@ const narrator = $("#narrator"),
   sample = $("#voice-sample"),
   listen = $("#listen-voice");
 const { voices, cues, emotion } = BrekayDelivery;
+const isDialogue = () => narrator.value === "cast";
+let voiceMap = [...BrekayDelivery.defaults];
+narrator.add(new Option("Dialog karakter", "cast"));
 for (const [id, name] of Object.entries(voices))
   narrator.add(new Option(name + " · " + (id[0] === "F" ? "Wanita" : "Pria"), id));
 narrator.add(new Option("Tanpa narasi", "off"));
@@ -69,38 +72,94 @@ function tones(element, base) {
   for (const [id, [name]] of Object.entries(cues)) element.add(new Option(name, id));
 }
 tones(tone, "Otomatis");
-function voiceSettings() {
-  const off = narrator.value === "off";
-  document.querySelector(".narration").classList.toggle("muted", off);
-  tone.disabled = listen.disabled = off;
-  $("#voice-tip").textContent = off
-    ? "Hanya efek suara."
-    : tone.value === "auto"
-      ? "Emosi mengikuti cerita."
-      : "Bisa diubah per adegan.";
+let playing;
+function stopDemo() {
+  if (playing) playing.textContent = playing === listen ? "Dengar contoh" : "Dengar";
+  playing = null;
+}
+function resetDemo() {
   sample.pause();
   sample.removeAttribute("src");
   sample.load();
-  listen.textContent = "Dengar contoh";
+  stopDemo();
 }
-sample.onpause = sample.onended = () => (listen.textContent = "Dengar contoh");
-listen.onclick = async () => {
-  if (!sample.paused) {
-    sample.pause();
-    return;
-  }
-  sample.src = "/samples/" + narrator.value + ".mp3";
+sample.onended = stopDemo;
+async function audition(id, button) {
+  const stop = playing === button;
+  resetDemo();
+  if (stop) return;
+  playing = button;
+  button.textContent = "Jeda";
+  sample.src = "/samples/" + id + ".mp3";
   try {
     await sample.play();
-    listen.textContent = "Jeda contoh";
   } catch (err) {
-    if (err.name !== "AbortError") report("Contoh suara belum tersedia.");
+    if (err.name !== "AbortError") {
+      stopDemo();
+      report("Contoh suara belum tersedia.");
+    }
   }
-};
+}
+listen.onclick = () => audition(narrator.value, listen);
+function voiceRows() {
+  const group = $("#voice-rows");
+  group.replaceChildren();
+  BrekayCast.actors.forEach((actor, i) => {
+    const row = document.createElement("div"),
+      label = document.createElement("label"),
+      select = document.createElement("select"),
+      play = document.createElement("button");
+    label.textContent = actor.name;
+    label.style.setProperty("--actor", actor.shirt);
+    select.id = "voice-" + i;
+    label.htmlFor = select.id;
+    for (const [id, name] of Object.entries(voices))
+      select.add(new Option(name + " · " + (id[0] === "F" ? "Wanita" : "Pria"), id));
+    select.value = voiceMap[i];
+    select.onchange = () => {
+      resetDemo();
+      const prev = voiceMap.indexOf(select.value);
+      if (prev !== -1) {
+        voiceMap[prev] = voiceMap[i];
+        $("#voice-" + prev).value = voiceMap[prev];
+      }
+      voiceMap[i] = select.value;
+      showScene();
+    };
+    play.type = "button";
+    play.textContent = "Dengar";
+    play.ariaLabel = "Contoh suara " + actor.name;
+    play.onclick = () => audition(voiceMap[i], play);
+    row.append(label, select, play);
+    group.append(row);
+  });
+}
+function voiceSettings() {
+  const off = narrator.value === "off",
+    dialog = isDialogue();
+  if (dialog) $("#casting").value = "auto";
+  $("#casting").options[0].text = dialog ? "Otomatis · 2–5" : "Otomatis · 0–5";
+  document.querySelector(".narration").classList.toggle("muted", off || dialog);
+  $("#actor-voices").hidden = $("#dialog-tools").hidden = !dialog;
+  $("#voice-tip").textContent = dialog
+    ? "Setiap karakter punya suara dan ekspresi sendiri."
+    : off
+      ? "Hanya efek suara."
+      : tone.value === "auto"
+        ? "Emosi mengikuti cerita."
+        : "Bisa diubah per adegan.";
+  tone.disabled = off;
+  listen.disabled = off || dialog;
+  $("#script").placeholder = dialog
+    ? "Nara: Itu suara apa? | Arga: Sepertinya petir."
+    : "Kosongkan agar AI menulis naskah.";
+  resetDemo();
+}
 narrator.onchange = tone.onchange = () => {
   voiceSettings();
   showScene();
 };
+voiceRows();
 voiceSettings();
 // Keep a generated cue only while the original line is unchanged.
 let editedScenes = [];
@@ -113,6 +172,7 @@ function directionValues() {
     shot: row.children[1].value,
     people: Number(row.children[2].value),
     tone: row.children[3].value,
+    replyTone: row.children[4].value,
   }));
 }
 function directions(saved) {
@@ -144,32 +204,77 @@ function directions(saved) {
     cue.ariaLabel = "Emosi adegan " + (i + 1);
     tones(cue, "Ikuti narator");
     cue.value = saved ? saved[i]?.tone || "auto" : current[i]?.tone || "auto";
-    jump.onclick = () => {
-      hold = 5 * i + 1.3;
+    cue.className = "primary-tone";
+    const reply = document.createElement("select");
+    reply.className = "reply-tone";
+    reply.ariaLabel = "Emosi balasan " + (i + 1);
+    tones(reply, "Balasan otomatis");
+    reply.value = saved ? saved[i]?.replyTone || "auto" : current[i]?.replyTone || "auto";
+    function seek(reply = false) {
+      hold = 5 * i + (reply ? 3.1 : 1.3);
       start = performance.now();
       paint(hold);
-    };
+    }
+    jump.onclick = () => seek();
     shot.onchange =
       people.onchange =
       cue.onchange =
-        () => {
+      reply.onchange =
+        (event) => {
           showScene();
-          jump.click();
+          seek(event.target === reply);
         };
-    row.append(jump, shot, people, cue);
+    row.append(jump, shot, people, cue, reply);
     group.append(row);
   }
 }
-$("#casting").onchange = $("#lead").onchange = () => showScene();
+$("#casting").onchange = () => {
+  if (isDialogue() && $("#casting").value !== "auto") {
+    narrator.value = voiceMap[Number($("#lead").value)];
+    voiceSettings();
+  }
+  showScene();
+};
+$("#lead").onchange = () => showScene();
+function example() {
+  const lead = BrekayDelivery.actors[Number($("#lead").value)],
+    friend = lead === "Nara" ? "Arga" : "Nara";
+  return [
+    lead + ": Hujan lagi? | " + friend + ": Tenang, sebentar lagi reda.",
+    friend + ": Lihat ke langit! | " + lead + ": Wah, ada pelangi!",
+    lead + ": Kok bisa begitu? | " + friend + ": Karena cahaya matahari.",
+    lead + ": Lalu, tetes airnya? | " + friend + ": Membelokkan cahaya itu.",
+    friend + ": Warnanya cantik, ya? | " + lead + ": Indah sekali!",
+    lead + ": Yuk, ke pantai! | " + friend + ": Ayo, kita berangkat!",
+  ];
+}
+$("#example").onclick = () => {
+  $("#script").value = example()
+    .slice(0, Number(form.elements.seconds.value) / 5)
+    .join("\n");
+  if (!$("#topic").value.trim()) $("#topic").value = "Pelangi setelah hujan";
+  editedScenes = [];
+  directions([]);
+  showScene();
+};
 for (const radio of document.querySelectorAll("[name=seconds]"))
   radio.addEventListener("change", () => showScene());
+// Keep the editable source intact when switching between cast and narrator.
+function scriptText(line) {
+  if (isDialogue() || !line.includes(":")) return line;
+  return (
+    BrekayDelivery.parseLine(line, 0)
+      ?.map((turn) => turn.text)
+      .join(" ") || line
+  );
+}
 function showScene() {
   let topic = $("#topic").value.trim() || "Mengapa pelangi muncul setelah hujan?";
   const lines = $("#script").value.trim()
     ? $("#script")
         .value.trim()
         .split("\n")
-        .map((s) => s.trim())
+        .map((s) => scriptText(s.trim()))
     : [];
   const isDemo = !$("#topic").value.trim() && !lines.length;
   const rows = lines.length
@@ -177,6 +282,10 @@ function showScene() {
     : isDemo
       ? ["Rintik hujan mulai reda.", "Cahaya membelok di dalam tetes air.", "Pelangi membentang di langit."]
       : [topic];
+  const dialog = isDialogue();
+  $("#example").hidden = lines.length > 0;
+  if (dialog && isDemo)
+    rows.splice(0, rows.length, ...example().slice(0, Number(form.elements.seconds.value) / 5));
   directions();
   const settings = directionValues();
   const count = lines.length ? Number(form.elements.seconds.value) / 5 : rows.length;
@@ -187,22 +296,60 @@ function showScene() {
     suggested: suggestion(i, rows[i]),
     castCount: settings[i]?.people >= 0 ? settings[i].people : undefined,
   }));
+  if (dialog) {
+    const lead = Number($("#lead").value);
+    entries.forEach((entry, i) => {
+      if (entry.castCount < 2) entry.castCount = undefined;
+      entry.replyTone = settings[i]?.replyTone;
+      entry.turns = BrekayDelivery.parseLine(entry.text, i, lead);
+      if (!entry.turns?.length) return;
+      entry.turns.forEach((turn, j) => {
+        const prev = editedScenes[i]?.turns?.[j];
+        if (prev?.speaker === turn.speaker && prev.text === turn.text) turn.suggested = prev.suggested;
+      });
+    });
+    BrekayDelivery.direct(entries, { lead, voiceMap, tone: tone.value });
+  }
   preview = BrekayWorld.plan(topic, entries);
   $("#lead").disabled = $("#casting").value === "none";
-  for (const select of document.querySelectorAll(".direction select:nth-child(3)"))
-    select.disabled = $("#casting").value !== "auto";
-  for (const select of document.querySelectorAll(".direction select:last-child")) {
-    select.hidden = select.disabled = narrator.value === "off";
-  }
+  document.querySelectorAll(".direction").forEach((row, i) => {
+    const [, , people, cue, reply] = row.children;
+    people.disabled = $("#casting").value !== "auto";
+    for (const option of people.options) option.disabled = dialog && ["0", "1"].includes(option.value);
+    if (people.selectedOptions[0]?.disabled) people.value = "-1";
+    cue.hidden = cue.disabled = narrator.value === "off";
+    reply.hidden = reply.disabled = !(dialog && entries[i].turns?.length === 2);
+    row.classList.toggle("duet", dialog);
+    row.classList.toggle("without-voice", cue.hidden);
+  });
   cast = {
     plan: BrekayCast.plan(preview, $("#casting").value),
     lead: BrekayCast.actors[Number($("#lead").value)],
   };
   if (narrator.value !== "off") {
-    const selectors = document.querySelectorAll(".direction select:last-child");
+    const selectors = document.querySelectorAll(".direction .primary-tone");
     cast.plan.forEach((p, i) => {
+      if (dialog && p.turns) {
+        p.emotion = p.turns[0].emotion;
+        if (selectors[i])
+          p.turns.forEach((turn, j) => {
+            const selector = j ? selectors[i].nextElementSibling : selectors[i];
+            selector.ariaLabel = "Emosi " + turn.speaker + " adegan " + (i + 1);
+            for (const option of selector.options) {
+              const display =
+                option.value === "auto"
+                  ? "Auto · " + cues[emotion({ ...turn, tone: "auto" }, tone.value)][0]
+                  : cues[option.value][0];
+              option.text = turn.speaker + " · " + display;
+            }
+          });
+        return;
+      }
       p.emotion = emotion(preview[i], tone.value);
       if (selectors[i]) {
+        selectors[i].ariaLabel = "Emosi adegan " + (i + 1);
+        for (const option of selectors[i].options)
+          if (option.value !== "auto") option.text = cues[option.value][0];
         const inferred = emotion({ ...preview[i], tone: "auto" }, tone.value);
         selectors[i].options[0].text =
           (tone.value === "auto" ? "Otomatis" : "Ikuti narator") + " · " + cues[inferred][0];
@@ -221,11 +368,13 @@ function showScene() {
 }
 function paint(time) {
   const i = Math.floor(time / 5) % preview.length;
-  const info =
-    shotLabels[preview[i].shot] +
-    " · " +
-    (cast.plan[i].amount ? cast.plan[i].amount + " pemeran" : "Tanpa tokoh") +
-    (cast.plan[i].emotion ? " · " + cues[cast.plan[i].emotion][0] : "");
+  const turn = BrekayCast.turnAt(cast.plan[i], time % 5);
+  const info = turn
+    ? shotLabels[preview[i].shot] + " · " + turn.speaker + " · " + cues[turn.emotion][0]
+    : shotLabels[preview[i].shot] +
+      " · " +
+      (cast.plan[i].amount ? cast.plan[i].amount + " pemeran" : "Tanpa tokoh") +
+      (cast.plan[i].emotion ? " · " + cues[cast.plan[i].emotion][0] : "");
   if ($("#scene-info").textContent !== info) $("#scene-info").textContent = info;
   ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
   BrekayWorld.draw(ctx, look.value, preview, i, time % 5, "full", cast);
@@ -266,11 +415,14 @@ requestAnimationFrame(animate);
 let timer,
   running = false;
 function hint() {
-  $("#hint").textContent =
-    "Isi " +
-    Number(form.elements.seconds.value) / 5 +
-    " baris, maksimal 95 karakter per baris." +
-    (narrator.value !== "off" ? " Disarankan 8–11 kata pendek per baris." : "");
+  $("#hint").textContent = isDialogue()
+    ? "Isi " +
+      Number(form.elements.seconds.value) / 5 +
+      " baris. Tiap baris memuat satu atau dua ucapan. Usahakan 3–5 kata per giliran."
+    : "Isi " +
+      Number(form.elements.seconds.value) / 5 +
+      " baris, maksimal 95 karakter per baris." +
+      (narrator.value !== "off" ? " Disarankan 8–11 kata pendek per baris." : "");
 }
 form.onchange = hint;
 hint();
@@ -305,7 +457,11 @@ function card(job) {
     " · " +
     job.seconds +
     " detik · " +
-    (voices[job.voice] ? "VO " + voices[job.voice] : "Tanpa narasi");
+    (job.voice === "cast"
+      ? "Dialog karakter"
+      : voices[job.voice]
+        ? "VO " + voices[job.voice]
+        : "Tanpa narasi");
   get(".state").textContent =
     job.error ||
     statusText[job.status] + (job.status === "voice" ? " " + job.voiceScene + "/" + job.scenes.length : "");
@@ -321,10 +477,12 @@ function card(job) {
 
     form.elements.seconds.value = String(job.seconds);
     narrator.value = job.voice || "off";
+    voiceMap = [...(job.voiceMap || BrekayDelivery.defaults)];
+    voiceRows();
     tone.value = job.tone || "auto";
     voiceSettings();
     hint();
-    $("#script").value = job.scenes?.map((s) => s.text).join("\n") || "";
+    $("#script").value = job.scenes?.map(BrekayDelivery.scriptLine).join("\n") || "";
     $("#custom").open = Boolean(job.scenes);
     $("#casting").value = job.casting || "auto";
     $("#lead").value = job.lead || 0;
@@ -391,17 +549,33 @@ form.onsubmit = async (event) => {
     casting: $("#casting").value,
     lead: Number($("#lead").value),
   };
+  if (isDialogue()) data.voiceMap = voiceMap;
   if (!data.topic) return report("Isi topik video.");
   if ($("#script").value.trim()) {
     data.directions = directionValues();
     data.script = $("#script")
       .value.trim()
       .split("\n")
-      .map((line) => line.trim());
-    data.directions.forEach((d, i) => (d.suggested = suggestion(i, data.script[i])));
+      .map((line) => scriptText(line.trim()));
+    if (isDialogue()) {
+      for (const [i, text] of data.script.entries()) {
+        const turns = BrekayDelivery.parseLine(text, i, data.lead);
+        if (!turns) {
+          $("#custom").open = true;
+          return report(
+            "Periksa baris " + (i + 1) + ". Gunakan satu atau dua nama karakter berbeda dari daftar suara.",
+          );
+        }
+        if (!data.directions[i]) break;
+        data.directions[i].suggestions = turns.map((turn, j) => {
+          const prev = editedScenes[i]?.turns?.[j];
+          return prev?.speaker === turn.speaker && prev.text === turn.text ? prev.suggested : null;
+        });
+      }
+    } else data.directions.forEach((d, i) => (d.suggested = suggestion(i, data.script[i])));
     if (data.script.length !== data.seconds / 5 || data.script.some((line) => !line || line.length > 95)) {
       $("#custom").open = true;
-      return report($("#hint").textContent);
+      return report($("#hint").textContent + " Maksimal 95 karakter per baris.");
     }
   }
   $("#submit").disabled = true;

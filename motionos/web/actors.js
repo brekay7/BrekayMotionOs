@@ -94,27 +94,76 @@ globalThis.BrekayCast = (() => {
                           : "point";
       const featured = order.filter((name) => new RegExp("\\b" + name + "\\b", "i").test(s.text));
       return {
-        amount: min(5, max(0, amount)),
+        amount: s.players?.length || min(5, max(0, amount)),
+        players: s.players,
+        turns: s.turns,
         action,
         shot: s.shot,
         order: [...featured, ...order.filter((name) => !featured.includes(name))],
       };
     });
   }
+  // Captions can lead the next voice a little. Only open the mouth inside its audio window.
+  function turnAt(scene, t) {
+    if (!scene.turns) return null;
+    const ms = t * 1000;
+    const cue = scene.turns.findLast((turn) => ms >= turn.startMs - 70) || scene.turns[0];
+    const elapsed = (ms - cue.startMs) / 1000;
+    return { ...cue, elapsed, active: elapsed >= 0 && elapsed < cue.voiceMs / 1000 };
+  }
+  // Brow lift and angle, smile, head tilt, eye height, gesture intensity.
+  const expressions = {
+    neutral: [0, 0, 9, 0, 12, 0.84],
+    curious: [6, 3, 6, -0.12, 14, 0.93],
+    happy: [4, 1, 24, -0.04, 10, 1.08],
+    excited: [7, 0, 27, -0.065, 14, 1.15],
+    amazed: [10, 0, 8, -0.12, 17, 1.08],
+    calm: [1, 0, 11, 0.025, 9, 0.69],
+    sad: [2, 7, -13, 0.135, 9, 0.5],
+    serious: [-3, -7, -3, 0.055, 11, 0.79],
+  };
   function pose(plan, i, t, j, profile, local = false) {
-    const { amount, action } = plan[i];
+    const { amount } = plan[i];
+    const turn = turnAt(plan[i], t);
+    const selected = turn && plan[i].players[j] === turn.speaker;
+    const speaker = turn ? selected && turn.active : (i + Math.floor(t / 2.5)) % amount === j;
+    const emotion = turn?.emotion ?? plan[i].emotion ?? "neutral";
+    const mood =
+      turn && !selected
+        ? {
+            sad: "sad",
+            serious: "serious",
+            curious: "calm",
+            happy: "happy",
+            excited: "happy",
+            amazed: "curious",
+          }[emotion] || "neutral"
+        : emotion;
+    const [lift, slope, smile, tilt, eyes, energy] = expressions[mood] || expressions.neutral;
+    const reaction = turn ? ease((turn.elapsed + 0.06) / 0.28) : 1;
+    let action = plan[i].action;
+    if (turn && !["walk", "rain"].includes(action)) {
+      if (!selected) action = "talk";
+      else if (emotion === "excited") action = "cheer";
+      else if (/lihat|tunjuk|itu dia/i.test(turn.text)) action = "point";
+      else if (/hai\b|halo|dadah/i.test(turn.text)) action = "wave";
+      else action = "talk";
+    }
     const facingRight = profile.position === "right" && amount === 1 ? false : j % 2 === 0;
     const dir = facingRight ? 1 : -1;
     const idx = Math.floor(j / 2);
     const chat = action === "talk" && amount > 1;
-    const speaker = (i + Math.floor(t / 2.5)) % amount === j;
+
     const moving = profile.movement === "still" ? 0 : profile.movement === "soft" ? 0.72 : 1;
-    const begin = plan[i - 1]?.amount > j ? 1 : ease((t - 0.06 * j) / 0.78);
-    const leaving = i + 1 < plan.length && plan[i + 1].amount <= j ? ease((t - 4.15) / 0.85) : 0;
+    const begin = turn || plan[i - 1]?.amount > j ? 1 : ease((t - 0.06 * j) / 0.78);
+    const leaving = !turn && i + 1 < plan.length && plan[i + 1].amount <= j ? ease((t - 4.15) / 0.85) : 0;
     const walking = action === "walk";
     const beat = (5 * i + t) * (walking ? 6.5 : 8.5) + j * 1.77;
     const gait = (walking ? 0.88 : 1 - begin + leaving) * moving;
-    const gesture = ease((t - 0.56 - j * 0.07) / 0.65) * (1 - ease((t - 3.82) / 0.97)) * moving;
+    const gesture =
+      turn && action !== "rain"
+        ? reaction * energy * moving * (selected ? 1 : 0.64)
+        : ease((t - 0.56 - j * 0.07) / 0.65) * (1 - ease((t - 3.82) / 0.97)) * moving;
     const jump = action === "cheer" ? max(0, sin((t - 0.52 - j * 0.14) * 5)) ** 1.7 * gesture : 0;
     const bob = (3 * sin(beat * 0.5) + 4 * abs(sin(beat)) * gait) * moving;
     const size = local ? ((profile.size || 27) * 7.2) / 320 : 0.54;
@@ -154,11 +203,28 @@ globalThis.BrekayCast = (() => {
       bob,
       moving,
       opacity,
+      face: { lift, slope, smile, tilt, eyes, mood, selected, turn, reaction },
     };
   }
   function draw(c, plan, i, t, j, p, local = false, torso = null) {
-    const { x, y, scale, dir, beat, action, speaker, chat, gait, gesture, aim, jump, bob, moving, opacity } =
-      pose(plan, i, t, j, p, local);
+    const {
+      x,
+      y,
+      scale,
+      dir,
+      beat,
+      action,
+      speaker,
+      chat,
+      gait,
+      gesture,
+      aim,
+      jump,
+      bob,
+      moving,
+      opacity,
+      face,
+    } = pose(plan, i, t, j, p, local);
     const ink = "#221e32",
       ivory = "#fff8ed",
       denim = "#303856",
@@ -187,6 +253,13 @@ globalThis.BrekayCast = (() => {
     c.lineCap = "round";
     c.lineJoin = "round";
     c.translate(x, y);
+    if (face.turn && face.selected) {
+      const radius = scale * 278;
+      const aura = c.createRadialGradient(0, -radius, 0, 0, -radius, radius);
+      aura.addColorStop(0, p.accent + "90");
+      aura.addColorStop(1, p.accent + "00");
+      ball(0, -radius, radius, radius, aura);
+    }
     c.scale(dir * scale, scale);
     ball(0, 0, 126 - 20 * jump, 16, "#06051257");
     c.translate(-160, -538 - 70 * jump);
@@ -286,7 +359,11 @@ globalThis.BrekayCast = (() => {
       for (let v of [287, 314, 341]) ball(174, v, 4, 4, ivory);
       ball(160, 225, 29, 22, skin);
       c.translate(160, 201);
-      c.rotate(aim * 0.14 + (chat && !speaker ? 0.08 * sin(beat) : 0.024 * sin(beat * 0.51)) * moving);
+      const nod =
+        face.turn && !face.selected
+          ? 0.12 * sin(face.turn.elapsed * 6.5) * face.reaction
+          : 0.024 * sin(beat * 0.51);
+      c.rotate(aim * 0.14 + (face.tilt + nod) * moving);
       c.translate(-160, -201);
       const hair = p.hairColor;
       if (p.hair === "scarf") rounded(51, 30, 216, 218, 76, hair);
@@ -302,23 +379,28 @@ globalThis.BrekayCast = (() => {
       const blink = moving && (t + j * 0.69) % 2.9 < 0.115;
       for (let k of [-1, 1]) {
         const x = 172 + 38 * k,
-          y = 152 + aim * 10;
+          y = 152 + aim * 10 + (face.mood === "sad" ? 6 : 0);
         if (p.glasses !== "none") {
           rounded(x - 32, y - 25, 64, 51, p.glasses === "square" ? 9 : 25, ink);
           rounded(x - 27, y - 20, 54, 41, 21, skin);
           line(165, y, 178, y, 5, ink);
         }
-        line(x - 14, y - 31, x + 13, y - 33 + aim * k * 5, 6, ink);
-        ball(x + 5, y, 8, blink ? 2 : 13, ink);
-        if (!blink) ball(x + 7, y - 5, 3, 3, ivory);
+        const brow = 118 - face.lift,
+          angle = k * face.slope;
+        line(x - 14, brow - angle, x + 13, brow + angle, 6, ink);
+        const gaze = face.turn && !face.selected ? 8 : 4;
+        ball(x + gaze, y, 8, blink ? 2 : face.eyes, ink);
+        if (!blink) ball(x + gaze + 2, y - 5, 3, 3, ivory);
       }
-      const { mouth, emotion } = plan[i];
+      const { mouth } = plan[i];
       const opening = mouth ? mouth[Math.min(119, Math.floor(t * 24))] : Number(sin(beat * 2.5) > 0.04);
-      if (speaker && moving && opening > 0.1) ball(175, 193, 14, 3 + 8 * opening, ink);
-      else {
+      if (speaker && moving && opening > 0.1) {
+        ball(175, 193, face.mood === "amazed" ? 10 : face.smile > 12 ? 18 : 14, 3 + 10 * opening, ink);
+        if (face.smile > 12 && opening > 0.6) ball(175, 198, 9, 3, "#fa8467");
+      } else {
         c.beginPath();
         c.moveTo(158, 190);
-        const curve = emotion === "sad" ? 176 : emotion === "serious" ? 190 : 207;
+        const curve = 190 + face.smile;
         c.quadraticCurveTo(175, curve, 192, 190);
         c.lineWidth = 5;
         c.strokeStyle = ink;
@@ -330,7 +412,10 @@ globalThis.BrekayCast = (() => {
   function render(c, plan, i, t, lead = actors[0], local = false, torso = null) {
     const order = plan[i].order || [];
     const rank = (p) => (order.includes(p.name) ? order.indexOf(p.name) : actors.length);
-    const group = [lead, ...actors.filter((p) => p.name !== lead.name).sort((a, b) => rank(a) - rank(b))];
+    const group = plan[i].players?.map((name) => actors.find((p) => p.name === name)) ?? [
+      lead,
+      ...actors.filter((p) => p.name !== lead.name).sort((a, b) => rank(a) - rank(b)),
+    ];
     const { amount, shot } = plan[i];
     if (
       amount &&
@@ -373,5 +458,5 @@ globalThis.BrekayCast = (() => {
     for (let j = plan[i].amount - 1; j >= 0; j--)
       draw(c, plan, i, t, j, group[j], local, j === 0 ? torso : null);
   }
-  return { actors, plan, render, pose };
+  return { actors, plan, render, pose, turnAt };
 })();

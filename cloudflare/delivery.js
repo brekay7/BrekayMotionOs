@@ -39,6 +39,7 @@ const BrekayDelivery = (() => {
   function emotion(scene, mode = "auto") {
     if (scene.tone && scene.tone !== "auto") return scene.tone;
     if (mode !== "auto") return mode;
+    if (scene.speaker && scene.suggested && scene.suggested !== "neutral") return scene.suggested;
     return rules.find(([pattern]) => pattern.test(scene.text.trim()))?.[1] || scene.suggested || "neutral";
   }
   function words(n) {
@@ -103,5 +104,93 @@ const BrekayDelivery = (() => {
     if (tone === "amazed" || tone === "excited") return text.replace(/\.$/, "!");
     return text;
   }
-  return { voices, cues, emotion, speakable, inflect };
+
+  // These indices match the built-in illustrated actors, never their position on screen.
+  const actors = ["Arga", "Nara", "Damar", "Alya", "Wira"];
+  const defaults = ["M4", "F2", "M2", "F4", "M3"];
+  function validMap(map) {
+    return (
+      Array.isArray(map) &&
+      map.length === actors.length &&
+      new Set(map).size === map.length &&
+      map.every((id) => typeof id === "string" && Object.hasOwn(voices, id))
+    );
+  }
+  function nameOf(value) {
+    return actors.find((n) => n.toLowerCase() === value.trim().toLowerCase());
+  }
+  function parseLine(line, index, lead = 0) {
+    const parts = line.split("|");
+    if (parts.length > 2) return null;
+    const pair = [actors[lead], actors[lead === 0 ? 1 : 0]];
+    const turns = [];
+    for (const [j, part] of parts.entries()) {
+      const match = /^\s*([^:]+):\s*(.*)$/.exec(part);
+      const fallback = j ? pair.find((name) => name !== turns[0].speaker) : pair[index % 2];
+      const speaker = match ? nameOf(match[1]) : fallback;
+      const text = (match ? match[2] : part).trim().replace(/\s+/g, " ");
+      if (!speaker || !/\p{L}|\d/u.test(text) || turns[0]?.speaker === speaker) return null;
+      turns.push({ speaker, text });
+    }
+    return turns;
+  }
+  function scriptLine(scene) {
+    return scene.turns?.map((turn) => turn.speaker + ": " + turn.text).join(" | ") || scene.text;
+  }
+  function direct(scenes, job) {
+    const lead = actors[job.lead ?? 0],
+      map = job.voiceMap ?? defaults;
+    const speakers = [...new Set(scenes.flatMap((scene) => (scene.turns || []).map((t) => t.speaker)))];
+    const ensemble = [...new Set([lead, ...speakers, ...actors])];
+    for (const scene of scenes) {
+      if (!scene.turns?.length) continue;
+      const here = scene.turns.map((t) => t.speaker);
+      const n = Math.min(5, Math.max(2, scene.castCount ?? scene.people ?? 2));
+      const needed = new Set(here);
+      for (const name of ensemble) if (needed.size < n) needed.add(name);
+      scene.players = ensemble.filter((name) => needed.has(name));
+      scene.turns.forEach((turn, j) => {
+        turn.voice = map[actors.indexOf(turn.speaker)];
+        turn.tone = (j ? scene.replyTone : scene.tone) || "auto";
+        turn.emotion = emotion(turn, job.tone);
+        // Estimated cue points for the lightweight editor. Audio supplies exact times at export.
+        turn.startMs = j ? 2520 : 240;
+        turn.voiceMs = scene.turns.length === 2 ? 1950 : 4100;
+      });
+      scene.text = scene.turns.map((t) => t.text).join(" ");
+      scene.emotion = scene.turns[0].emotion;
+    }
+    return scenes;
+  }
+  function times(lengths) {
+    if (lengths.length < 1 || lengths.length > 2) throw Error("length");
+    const used = lengths.reduce((a, b) => a + b, 0);
+    if (
+      !lengths.every((ms) => Number.isInteger(ms) && ms >= 120) ||
+      used > (lengths.length === 1 ? 4600 : 4440)
+    )
+      throw Error("length");
+    let start = 240;
+    const gap = Math.max(150, Math.min(360, Math.round((4600 - used) * 0.5)));
+    return lengths.map((voiceMs) => {
+      const startMs = start;
+      start += voiceMs + gap;
+      return { startMs, voiceMs };
+    });
+  }
+  return {
+    voices,
+    cues,
+    emotion,
+    speakable,
+    inflect,
+    actors,
+    defaults,
+    validMap,
+    nameOf,
+    parseLine,
+    scriptLine,
+    direct,
+    times,
+  };
 })();

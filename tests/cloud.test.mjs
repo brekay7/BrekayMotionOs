@@ -168,7 +168,7 @@ test("the speaker takes turns, movement is time-dependent and groups stay separa
     );
   }
 });
-test("all looks produce original moving frames, with no upper Brekay label", () => {
+test("all looks produce moving frames without a watermark or scene counter", () => {
   const canvas = createCanvas(108, 192);
   const ctx = canvas.getContext("2d");
   const labels = [];
@@ -194,6 +194,7 @@ test("all looks produce original moving frames, with no upper Brekay label", () 
   }
   assert.equal(seen.size, styles.length);
   assert.ok(labels.every((s) => !/brekay/i.test(s)));
+  assert.ok(labels.every((s) => !/^\d+\s*\/\s*\d+$/.test(s)));
   for (const shot of BrekayWorld.shots) {
     const scene = { ...story[0], shot };
     BrekayWorld.draw(ctx, "orbit", [scene], 0, 2.4, "bg");
@@ -269,4 +270,180 @@ test("AI story cues guide delivery without speaking direction tags", async () =>
     [1, 2, 2],
   );
   assert.ok(scenes.every((s) => !s.text.includes("|")));
+});
+
+const exchange = {
+  ...input,
+  voice: "cast",
+  lead: 1,
+  casting: "auto",
+  tone: "auto",
+  script: [
+    "Nara: Hujan lagi? | Arga: Tenang, pasti reda.",
+    "Arga: Ada pelangi! | Nara: Wah, indah!",
+    "Wira: Ayo, kita pulang! | Damar: Tunggu Alya!",
+  ],
+  directions: [
+    { shot: "rain", people: 2, tone: "sad", replyTone: "calm" },
+    { shot: "rainbow", people: -1 },
+    { shot: "road", people: 5 },
+  ],
+};
+test("character voices stay distinct across turns, scene changes and script edits", () => {
+  assert.deepEqual(
+    delivery.actors,
+    BrekayCast.actors.map((a) => a.name),
+  );
+  const voiceMap = ["F4", "M1", "M2", "F1", "F5"];
+  const job = parseClip({ ...exchange, voiceMap });
+  assert.deepEqual(job.scenes.map(delivery.scriptLine), exchange.script);
+  assert.deepEqual(
+    job.scenes.map((s) => s.turns.map((t) => t.voice)),
+    [
+      ["M1", "F4"],
+      ["F4", "M1"],
+      ["F5", "M2"],
+    ],
+  );
+  assert.deepEqual(
+    job.scenes[0].turns.map((t) => t.emotion),
+    ["sad", "calm"],
+  );
+  assert.equal(job.scenes[0].text, "Hujan lagi? Tenang, pasti reda.");
+  assert.deepEqual(
+    job.scenes.map((s) => s.players.length),
+    [2, 2, 5],
+  );
+  assert.deepEqual(job.scenes[0].players, job.scenes[1].players);
+  assert.equal(new Set(job.scenes[2].players).size, 5);
+  assert.deepEqual(
+    delivery.parseLine("Apa itu? | Hujan.", 0, 3).map((t) => t.speaker),
+    ["Alya", "Arga"],
+  );
+  assert.equal(delivery.parseLine("Ayo pulang!", 1, 1)[0].speaker, "Arga");
+  assert.equal(delivery.parseLine("aLYa: Hai!", 0)[0].speaker, "Alya");
+});
+test("cast rejects missing, duplicate and external voices or invalid dialogue directions", () => {
+  for (const broken of [
+    { voiceMap: [] },
+    { voiceMap: ["F1", "F1", "F2", "M1", "M2"] },
+    { voiceMap: ["F1", "F3", "F2", "M1", "unknown"] },
+    { casting: "solo" },
+    { casting: "none" },
+    ...["Nara: Halo | Nara: Halo", "Arga: | Nara: Ya", "Asing: Halo", "A | B | C"].map((line) => ({
+      script: Array(3).fill(line),
+    })),
+    ...[{ people: 1 }, { replyTone: "none" }, { suggestions: ["constructor"] }].map((values) => ({
+      directions: Array(3).fill({ people: 2, shot: "", ...values }),
+    })),
+  ])
+    assert.equal(parseClip({ ...exchange, ...broken }), null);
+});
+test("audio windows drive captions, expressions and only the current speaker's mouth", () => {
+  const job = parseClip(exchange);
+  const timing = delivery.times([1430, 2000]);
+  const scene = job.scenes[0];
+  scene.turns.forEach((t, i) => Object.assign(t, timing[i]));
+  const plan = BrekayCast.plan(BrekayWorld.plan(job.topic, job.scenes));
+  const poses = (t) =>
+    plan[0].players.map((name, i) =>
+      BrekayCast.pose(
+        plan,
+        0,
+        t,
+        i,
+        BrekayCast.actors.find((a) => a.name === name),
+      ),
+    );
+  for (const [t, expected] of [
+    [0.13, [false, false]],
+    [1, [true, false]],
+    [1.8, [false, false]],
+    [2.2, [false, true]],
+    [4.9, [false, false]],
+  ])
+    assert.deepEqual(
+      poses(t).map((p) => p.speaker),
+      expected,
+    );
+  assert.equal(BrekayCast.turnAt(scene, 2.2).speaker, "Arga");
+  assert.ok(poses(1)[0].face.smile < 0);
+  assert.equal(poses(2.2)[1].face.mood, "calm");
+  assert.notEqual(poses(1)[1].face.mood, poses(2.2)[1].face.mood);
+  for (const lengths of [[], [0], [4601], [2200, 2300], [400, 500, 600]])
+    assert.throws(() => delivery.times(lengths), /length/);
+});
+test("AI dialogue uses context, keeps the lead, and can be edited without reading stage directions", async () => {
+  let calls = 0;
+  const ai = {
+    run: async () => ({
+      response:
+        ++calls === 1
+          ? "invalid"
+          : "rain|Nara|sad|Hujan lagi?|Arga|calm|Sebentar lagi reda.\nsky|Arga|excited|Lihat ke langit!|Nara|amazed|Ada pelangi!\nsea|Nara|curious|Ke pantai, yuk?|Alya|happy|Aku ikut.",
+    }),
+  };
+  const job = parseClip({ ...input, voice: "cast", lead: 1 });
+  const scenes = await writeScenes(ai, job);
+  assert.equal(calls, 2);
+  assert.deepEqual(
+    scenes.map((s) => s.turns.map((t) => t.emotion)),
+    [
+      ["sad", "calm"],
+      ["excited", "amazed"],
+      ["curious", "happy"],
+    ],
+  );
+  assert.ok(scenes.every((s) => !/[|:]/.test(s.text) && s.turns.every((t) => s.players.includes(t.speaker))));
+  const edited = parseClip({
+    ...job,
+    script: scenes.map(delivery.scriptLine),
+    directions: scenes.map((s) => ({
+      shot: s.shot,
+      people: -1,
+      suggestions: s.turns.map((t) => t.suggested),
+    })),
+  });
+  assert.deepEqual(
+    edited.scenes.map((s) => s.turns),
+    scenes.map((s) => s.turns),
+  );
+});
+
+test("dialogue tolerates table formatting and missing shots but respects AI quota failures", async () => {
+  const job = parseClip({ ...input, voice: "cast", lead: 1 });
+  let calls = 0;
+  const ai = {
+    run: async () => {
+      if (++calls === 1) throw new Error("unavailable");
+      return {
+        response: [
+          "|latar|nama|emosi|ucapan|nama|emosi|jawaban|",
+          "|---|---|---|---|---|---|---|",
+          "| 1. Mountain | Nara | sad | Aku takut! | Arga | calm | Aku di sini. |",
+          "| Arga | serious | Kita cari jalan lain. | Nara | curious | Ke mana? |",
+          "| desa | Damar | excited | Kalian di sana? | Nara | happy | Iya, kami di sini! |",
+        ].join("\n"),
+      };
+    },
+  };
+  const result = await writeScenes(ai, job);
+  assert.equal(result.length, 3);
+  assert.equal(result[0].shot, "mountain");
+  assert.equal(result[2].shot, undefined);
+  assert.equal(result[2].turns[0].voice, "M2");
+  calls = 0;
+  await assert.rejects(
+    writeScenes(
+      {
+        run: async () => {
+          calls++;
+          throw new Error("quota 429");
+        },
+      },
+      job,
+    ),
+    /quota/,
+  );
+  assert.equal(calls, 1);
 });

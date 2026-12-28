@@ -70,11 +70,16 @@
             <p class="note">Pemeran utama tetap sama. Tokoh lain masuk sesuai cerita.</p>
           </fieldset>
           <fieldset class="narration">
-            <legend>Narasi bahasa Indonesia</legend>
+            <legend>Suara bahasa Indonesia</legend>
             <div class="look-controls">
-              <label>Narator<select id="narrator"></select></label>
+              <label>Mode suara<select id="narrator"></select></label>
               <label>Emosi<select id="tone"></select></label>
             </div>
+            <details id="actor-voices">
+              <summary>Suara tiap karakter</summary>
+              <div id="voice-rows"></div>
+              <p class="note">Pilih suara yang sudah dipakai untuk menukar suara dua karakter.</p>
+            </details>
             <div class="audition">
               <button type="button" id="listen-voice">Dengar contoh</button>
               <span id="voice-tip"></span>
@@ -90,6 +95,13 @@
               maxlength="580"
               placeholder="Kosongkan agar AI menulis naskah."
             ></textarea>
+            <div id="dialog-tools">
+              <p class="note">
+                Tulis nama sebelum ucapan. Pisahkan balasan dengan tanda |. Tanpa nama, dua pemeran
+                bergantian.
+              </p>
+              <button type="button" id="example">Isi contoh dialog</button>
+            </div>
             <div id="directions"></div>
           </details>
           <button id="submit" class="cta" disabled>Buat video</button>

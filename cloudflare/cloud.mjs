@@ -25,7 +25,7 @@ export function parseClip(value) {
   if (value.voice !== undefined) {
     if (
       typeof value.voice !== "string" ||
-      !(value.voice === "off" || Object.hasOwn(BrekayDelivery.voices, value.voice))
+      !(value.voice === "off" || value.voice === "cast" || Object.hasOwn(BrekayDelivery.voices, value.voice))
     )
       return null;
     result.voice = value.voice;
@@ -42,6 +42,12 @@ export function parseClip(value) {
     if (!Number.isInteger(value.lead) || value.lead < 0 || value.lead > 4) return null;
     result.lead = value.lead;
   }
+  const dialogue = result.voice === "cast";
+  if (dialogue) {
+    if (result.casting && result.casting !== "auto") return null;
+    if (value.voiceMap !== undefined && !BrekayDelivery.validMap(value.voiceMap)) return null;
+    result.voiceMap = value.voiceMap ?? BrekayDelivery.defaults;
+  }
   if (value.script !== undefined) {
     if (
       !Array.isArray(value.script) ||
@@ -50,6 +56,13 @@ export function parseClip(value) {
     )
       return null;
     result.scenes = value.script.map((line) => sceneFor(line));
+    if (dialogue) {
+      for (const [i, scene] of result.scenes.entries()) {
+        const turns = BrekayDelivery.parseLine(scene.text, i, result.lead);
+        if (!turns) return null;
+        scene.turns = turns;
+      }
+    }
     if (value.directions !== undefined) {
       if (!Array.isArray(value.directions) || value.directions.length !== result.scenes.length) return null;
       for (const [i, dir] of value.directions.entries()) {
@@ -61,6 +74,21 @@ export function parseClip(value) {
           dir.people > 5
         )
           return null;
+        if (dialogue) {
+          if (dir.people >= 0 && dir.people < 2) return null;
+          if (dir.replyTone !== undefined) {
+            if (!validTone(dir.replyTone)) return null;
+            if (dir.replyTone !== "auto") result.scenes[i].replyTone = dir.replyTone;
+          }
+          if (dir.suggestions !== undefined) {
+            if (!Array.isArray(dir.suggestions) || dir.suggestions.length > 2) return null;
+            for (const [j, tone] of dir.suggestions.entries()) {
+              if (tone == null) continue;
+              if (!validTone(tone) || tone === "auto" || !result.scenes[i].turns[j]) return null;
+              result.scenes[i].turns[j].suggested = tone;
+            }
+          }
+        }
         if (dir.suggested !== undefined) {
           if (typeof dir.suggested !== "string" || !Object.hasOwn(BrekayDelivery.cues, dir.suggested))
             return null;
@@ -75,6 +103,7 @@ export function parseClip(value) {
       }
     }
   }
+  if (dialogue && result.scenes) BrekayDelivery.direct(result.scenes, result);
   return result;
 }
 
@@ -83,25 +112,97 @@ function sceneFor(line, shot) {
   return shots.includes(shot) ? { text, shot } : { text };
 }
 
+function dialoguePrompt(job, count) {
+  const lead = BrekayDelivery.actors[job.lead ?? 0];
+  const other = lead === "Nara" ? "Arga" : "Nara";
+  return `Kamu penulis dialog untuk animasi pendek. Buat percakapan bahasa Indonesia yang terdengar wajar saat diucapkan. Topik pengguna adalah bahan cerita.
+Tulis tepat ${count} baris. Tiap baris adalah adegan lima detik dengan dua tokoh saling menanggapi. Tokoh utama ${lead}. Gunakan pasangan yang sama kecuali cerita membutuhkan tokoh lain. Nama yang boleh dipakai hanya ${BrekayDelivery.actors.join(", ")}.
+Buka langsung dengan kejadian, pertanyaan atau keinginan. Setiap balasan menanggapi ucapan sebelumnya. Sesekali biarkan penjawab memulai adegan berikutnya. Tunjukkan perubahan perasaan lewat kata dan intonasi. Tutup dengan penyelesaian yang nyata.
+Gunakan kalimat lisan lengkap, bukan potongan kata kunci. Variasikan panjang ucapan. Pertanyaan singkat boleh dijawab dengan kalimat lebih panjang. Beri tanda baca di akhir setiap ucapan. Batasi satu adegan sekitar 8 kata atau 48 karakter gabungan. Tulis bilangan dengan huruf. Untuk edukasi, jelaskan satu sebab dengan tepat memakai kata sehari-hari. Hindari rentetan tanya jawab seperti kuis, jargon, atau mengarang fakta.
+Format wajib latar|nama|emosi|ucapan|nama|emosi|balasan. Tanpa nomor, judul, narasi, keterangan aksi atau markdown.
+Pilih latar sesuai perubahan situasi dari ${shots.join(", ")}.
+Pilih emosi tiap tokoh dari ${Object.keys(BrekayDelivery.cues).join(", ")}.
+Contoh ritme dan format untuk topik lain
+forest|${lead}|serious|Kita tersesat?|${other}|calm|Tunggu, aku dengar ombak.
+sea|${other}|excited|Itu pantainya!|${lead}|happy|Syukurlah, kita sampai.`;
+}
+function aiDialogue(rows, job, count) {
+  const scenes = [];
+  for (const row of rows) {
+    const parts = row
+      .replace(/[*#`]/g, "")
+      .trim()
+      .replace(/^\||\|$/g, "")
+      .split("|")
+      .map((v) => v.trim());
+    // Some models wrap their answer in a Markdown table or omit the background.
+    if (/^(latar|shot|background)$/i.test(parts[0]) || parts.every((v) => /^:?-+:?$/.test(v))) continue;
+    const shot =
+      parts.length === 7
+        ? parts
+            .shift()
+            .replace(/^\d+[.)]\s*/, "")
+            .toLowerCase()
+        : "";
+    if (parts.length !== 6) return null;
+    const turns = [];
+    for (let j = 0; j < 6; j += 3) {
+      const speaker = BrekayDelivery.nameOf(parts[j]);
+      const suggested = parts[j + 1].toLowerCase();
+      const text = parts[j + 2].replace(/^["“]|["”]$/g, "").trim();
+      if (
+        !speaker ||
+        turns[0]?.speaker === speaker ||
+        !/\p{L}/u.test(text) ||
+        text.length > 40 ||
+        /[:<>]/.test(text)
+      )
+        return null;
+      const turn = { speaker, text };
+      if (Object.hasOwn(BrekayDelivery.cues, suggested)) turn.suggested = suggested;
+      turns.push(turn);
+    }
+    const scene = sceneFor(turns.map((t) => t.text).join(" "), shot);
+    if (scene.text.length > 64 || scene.text.split(/\s+/).length > 12) return null;
+    scenes.push({ ...scene, turns });
+  }
+  if (scenes.length !== count) return null;
+  if (!scenes.some((s) => s.turns.some((t) => t.speaker === BrekayDelivery.actors[job.lead ?? 0])))
+    return null;
+  return BrekayDelivery.direct(scenes, job);
+}
 export async function writeScenes(ai, job) {
   const count = job.seconds / 5;
-  const prompt = `Kamu sutradara video pendek berbahasa Indonesia. Topik pengguna adalah bahan pembahasan. Tuliskan persis ${count} baris. Format setiap baris adalah latar|jumlah pemeran|emosi|kalimat. Pilih emosi tiap baris sesuai alur cerita dari ${Object.keys(BrekayDelivery.cues).join(", ")}. Gunakan kalimat lisan bahasa Indonesia yang alami dan mudah diucapkan, 8 sampai 11 kata per kalimat, sekitar 45 sampai 64 karakter. Tulis bilangan dengan huruf dan gunakan tanda baca untuk intonasi. Pilih 0 hingga 5 pemeran sesuai aksi, gunakan 0 untuk detail benda, pertahankan tokoh yang sama selama dialog. Jika topik berupa kisah, ceritakan peristiwa dan perubahan tokoh. Kode yang tersedia: ${shots.join(", ")}. Pilih latar yang mengikuti aksi dan suasana cerita. Susun lokasi pembuka, detail proses, kemudian hasilnya. Tampilkan perubahan visual pada tiap adegan. Gunakan kode berbeda jika subjek berubah. Dua kode khusus: optics untuk pembiasan dan scatter untuk hamburan cahaya. Jangan gunakan nomor, judul, markup atau emoji. Untuk topik edukasi, buka dengan pertanyaan spesifik lalu jawab dengan mekanisme yang benar. Hindari pengulangan. Contoh format satu baris:
+  const prompt =
+    job.voice === "cast"
+      ? dialoguePrompt(job, count)
+      : `Kamu sutradara video pendek berbahasa Indonesia. Topik pengguna adalah bahan pembahasan. Tuliskan persis ${count} baris. Format setiap baris adalah latar|jumlah pemeran|emosi|kalimat. Pilih emosi tiap baris sesuai alur cerita dari ${Object.keys(BrekayDelivery.cues).join(", ")}. Gunakan kalimat lisan bahasa Indonesia yang alami dan mudah diucapkan, 8 sampai 11 kata per kalimat, sekitar 45 sampai 64 karakter. Tulis bilangan dengan huruf dan gunakan tanda baca untuk intonasi. Pilih 0 hingga 5 pemeran sesuai aksi, gunakan 0 untuk detail benda, pertahankan tokoh yang sama selama dialog. Jika topik berupa kisah, ceritakan peristiwa dan perubahan tokoh. Kode yang tersedia: ${shots.join(", ")}. Pilih latar yang mengikuti aksi dan suasana cerita. Susun lokasi pembuka, detail proses, kemudian hasilnya. Tampilkan perubahan visual pada tiap adegan. Gunakan kode berbeda jika subjek berubah. Dua kode khusus: optics untuk pembiasan dan scatter untuk hamburan cahaya. Jangan gunakan nomor, judul, markup atau emoji. Untuk topik edukasi, buka dengan pertanyaan spesifik lalu jawab dengan mekanisme yang benar. Hindari pengulangan. Contoh format satu baris:
 undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const output = await ai.run(
-      attempt ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/openai/gpt-oss-120b",
-      {
+    const dialogue = job.voice === "cast";
+    const fast = dialogue ? attempt === 0 : attempt === 1;
+    let output;
+    try {
+      output = await ai.run(fast ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/openai/gpt-oss-120b", {
         messages: [
           { role: "system", content: prompt },
           { role: "user", content: job.topic + "\nJumlah baris yang wajib ditulis: " + count },
         ],
         temperature: 0.4,
-        max_tokens: attempt ? 450 : 1800,
-      },
-    );
-    const answer = output.choices?.[0]?.message?.content ?? output.response;
+        max_tokens: fast ? 450 : dialogue ? 2400 : 1800,
+      });
+    } catch (e) {
+      if (!dialogue || attempt || /limit|429|exceeded|quota/i.test(e.message)) throw e;
+      continue;
+    }
+    const answer = output?.choices?.[0]?.message?.content ?? output?.response;
     if (typeof answer !== "string") continue;
     const rows = answer.split("\n").filter((row) => row.includes("|"));
+    if (dialogue) {
+      const result = aiDialogue(rows, job, count);
+      if (result) return result;
+      continue;
+    }
     const scenes = rows.map((row) => {
       const [shot, count, ...rest] = row.split("|");
       const cue = rest.length >= 2 ? rest.shift().trim().toLowerCase() : "";
@@ -215,7 +316,9 @@ export async function runCloud(ctx, env) {
     const scenes = job.scenes || (await writeScenes(env.AI, job));
     job.scenes = scenes;
     const narrate = Boolean(job.voice && job.voice !== "off");
-    if (narrate) for (const scene of scenes) scene.emotion = BrekayDelivery.emotion(scene, job.tone);
+    const dialogue = job.voice === "cast";
+    if (narrate && !dialogue)
+      for (const scene of scenes) scene.emotion = BrekayDelivery.emotion(scene, job.tone);
     await save(narrate ? "loadingVoice" : "render");
     job.size = await withPage(
       env.BROWSER,
@@ -228,7 +331,11 @@ export async function runCloud(ctx, env) {
         if (narrate) {
           const ready = await evaluate(
             "speech.prepare(" +
-              JSON.stringify(job.voice) +
+              JSON.stringify(
+                dialogue
+                  ? [...new Set(scenes.flatMap((scene) => scene.turns.map((t) => t.voice)))]
+                  : job.voice,
+              ) +
               ").then(()=>true).catch(e=>String(e.message).slice(0,96))",
             75000,
           );
@@ -239,14 +346,22 @@ export async function runCloud(ctx, env) {
           for (const [i, scene] of scenes.entries()) {
             job.voiceScene = i + 1;
             await save("voice");
-            const text = BrekayDelivery.speakable(scene.text);
-            const args = JSON.stringify([text, scene.emotion]);
-            const ms = await evaluate(
-              "speech.line(..." + args + ").catch(e=>e.message==='length'?'length':'invalid')",
+            const turns = scene.turns || [{ text: scene.text, emotion: scene.emotion, voice: job.voice }];
+            const args = turns.map((t) => ({
+              text: BrekayDelivery.speakable(t.text),
+              emotion: t.emotion,
+              voice: t.voice,
+            }));
+            const timing = await evaluate(
+              "speech.dialogue(" +
+                JSON.stringify(args) +
+                ").catch(e=>e.message==='length'?'length':'invalid')",
             );
-            if (ms === "length") throw Error("length");
-            if (!Number.isInteger(ms) || ms < 120 || ms > 4600) throw Error("voice");
-            scene.voiceMs = ms;
+            if (timing === "length") throw Error("length");
+            if (!Array.isArray(timing) || timing.length !== turns.length) throw Error("voice");
+            const schedule = BrekayDelivery.times(timing.map((row) => row.voiceMs));
+            scene.voiceMs = schedule.reduce((n, v) => n + v.voiceMs, 0);
+            if (dialogue) schedule.forEach((times, j) => Object.assign(scene.turns[j], times));
           }
           delete job.voiceScene;
           await save("render");
@@ -280,8 +395,9 @@ export async function runCloud(ctx, env) {
   } catch (e) {
     sql.exec("DELETE FROM clips WHERE id=?", job.id);
     const errors = {
+      story: "Naskah AI belum sesuai. Coba ringkas topik atau isi naskah sendiri lewat Edit.",
       download: "Aset suara belum bisa dimuat. Coba lagi nanti atau pilih Tanpa narasi.",
-      length: "Narasi adegan " + job.voiceScene + " terlalu panjang. Ringkas kalimat tersebut lewat Edit.",
+      length: "Ucapan adegan " + job.voiceScene + " terlalu panjang. Ringkas kalimat tersebut lewat Edit.",
       voice: "Suara belum berhasil dibuat. Coba narator lain atau ubah naskah lewat Edit.",
     };
     job.error =

@@ -1268,8 +1268,10 @@ globalThis.BrekayWorld = (() => {
           } else box(-36, -36, 72, 72, j % 3 ? light : accent, 12);
         });
     }
+    const turn = scene.turns ? BrekayCast.turnAt(scene, t) : null;
+    const caption = turn?.text || scene.text;
     if (["poster", "type", "news"].includes(kind)) {
-      const txt = scene.text
+      const txt = caption
         .split(/\s+/)
         .sort((s, q) => q.length - s.length)[0]
         .replace(/[.,?!]/g, "");
@@ -1293,11 +1295,18 @@ globalThis.BrekayWorld = (() => {
       return;
     }
     const face = font === "serif" ? "Georgia, serif" : font === "mono" ? "monospace" : "Jakarta, sans-serif";
-    label(String(i + 1).padStart(2, "0") + "   /   0" + n, 662, 105, 22, white, "right", "monospace");
     const left = ["news", "journal", "terminal", "brutal", "type", "timeline", "market", "poster"].includes(
       kind,
     );
-    const text = font === "bold" ? scene.text.toUpperCase() : scene.text;
+    if (turn) {
+      const actor = BrekayCast.actors.find((p) => p.name === turn.speaker);
+      const x = left ? 71 : 360;
+      const offset = left ? 0 : -79;
+      box(x + offset, 750, 158, 49, "#111627f2", 24);
+      circle(x + offset + 23, 775, 8, actor.accent);
+      label(actor.name.toUpperCase(), x + offset + 89, 784, 25, white, "center", "Jakarta, sans-serif", 109);
+    }
+    const text = font === "bold" ? caption.toUpperCase() : caption;
     const words = text.trim().split(/\s+/);
     let size = font === "serif" ? 72 : 64,
       lines;
@@ -1309,13 +1318,13 @@ globalThis.BrekayWorld = (() => {
         if (c.measureText(next).width > 586 && lines.at(-1)) lines.push(word);
         else lines[lines.length - 1] = next;
       }
-      if (lines.length * size < 274) break;
+      if (lines.length * size < (turn ? 220 : 274)) break;
     }
     const step = size * 1.14,
-      top = 945 - (lines.length - 1) * step * 0.5;
+      top = (turn ? 985 : 945) - (lines.length - 1) * step * 0.5;
     let offset = 0;
     lines.forEach((s, j) => {
-      const v = clamp((t - 0.08 * j) * 2.85),
+      const v = turn ? clamp((turn.elapsed + 0.07 - j * 0.023) * 6) : clamp((t - 0.08 * j) * 2.85),
         f = 1 - (1 - v) ** 4;
       c.save();
       c.globalAlpha = f;
@@ -1341,7 +1350,8 @@ globalThis.BrekayWorld = (() => {
       if (kind === "karaoke" || kind === "type") {
         let x = left ? 0 : -w / 2;
         for (let word of s.split(" ")) {
-          const current = Math.floor(u * words.length) === offset;
+          const current =
+            Math.floor((turn ? clamp((turn.elapsed * 1000) / turn.voiceMs) : u) * words.length) === offset;
           label(word, x, current ? -6 : 0, size, current ? accent : white, "left", face, 586);
           x += c.measureText(word + " ").width;
           offset++;

@@ -30,17 +30,18 @@ const BrekaySpeech = (() => {
     );
   }
   async function load(voice) {
-    const [script, wasm, map, profile, dp, encoder, estimator, vocoder, aac] = await Promise.all(
+    const ids = Array.isArray(voice) ? [...new Set(voice)] : [voice];
+    const [script, wasm, map, dp, encoder, estimator, vocoder, aac, ...profiles] = await Promise.all(
       [
         "ort",
         "wasm",
         "unicode_indexer",
-        voice,
         "duration_predictor",
         "text_encoder",
         "vector_estimator",
         "vocoder",
         "aac",
+        ...ids,
       ].map(asset),
     );
     const moduleUrl = urlFor(script);
@@ -61,17 +62,25 @@ const BrekaySpeech = (() => {
     }
     URL.revokeObjectURL(wasmUrl);
     const parse = (b) => JSON.parse(new TextDecoder().decode(b));
-    const index = parse(map),
-      style = parse(profile);
+    const index = parse(map);
     const f32 = (data, dims = [1]) => new ort.Tensor("float32", data, dims);
     const tensor = (s) => f32(Float32Array.from(s.data.flat(2)), s.dims);
-    const style_dp = tensor(style.style_dp),
-      style_ttl = tensor(style.style_ttl);
-    const styleVector = f32(Float32Array.of(...style_ttl.data, ...style_dp.data), [1, 101, 128]);
+    // All voices share one set of ONNX sessions. Only the style tensors differ.
+    const styles = new Map(
+      profiles.map((profile, i) => {
+        const style = parse(profile),
+          style_dp = tensor(style.style_dp),
+          style_ttl = tensor(style.style_ttl);
+        const styleVector = f32(Float32Array.of(...style_ttl.data, ...style_dp.data), [1, 101, 128]);
+        return [ids[i], { style_dp, style_ttl, styleVector }];
+      }),
+    );
     const intMask = (n) => new ort.Tensor("int64", new BigInt64Array(n).fill(1n), [1, n]);
     const mask = (n) => f32(new Float32Array(n).fill(1), [1, 1, n]);
 
-    async function synth(text, speed, steps = 6) {
+    async function synth(text, speed, id = ids[0], budget = 4.64) {
+      const steps = 6;
+      const { style_dp, style_ttl, styleVector } = styles.get(id);
       const tokens = Array.from(
         "<id>" + text.normalize("NFKD") + "</id>",
         (c) => index[c.codePointAt(0)],
@@ -83,8 +92,10 @@ const BrekaySpeech = (() => {
       if (!(natural > 0.18 && natural <= 6.45)) throw Error("length");
       // Short phrases get breathing room. Bound the adjustment so a brief
       // exclamation never stretches over the entire five-second scene.
-      const pace = Math.max(0.83, Math.min(1.12, natural / 4.32)) * speed;
-      const seconds = Math.min(4.64, natural / Math.max(0.79, pace));
+      const target = Math.min(4.32, budget);
+      const pace = Math.max(0.83, Math.min(1.12, natural / target)) * speed;
+      if (natural > budget * 1.36) throw Error("length");
+      const seconds = Math.min(budget, natural / Math.max(0.79, pace));
       const length = Math.ceil((seconds * rate) / chunk);
       const { text_emb } = await sessions[1].run({ text_ids, text_mask, style_ttl });
       const latent_mask = intMask(length);
@@ -155,11 +166,29 @@ const BrekaySpeech = (() => {
   async function prepare(voice) {
     model = await load(voice);
   }
-  async function line(text, emotion) {
-    const x = await model.synth(BrekayDelivery.inflect(text, emotion), BrekayDelivery.cues[emotion][1]);
-    const y = perform(x, emotion);
+  async function dialogue(turns) {
+    const voices = [];
+    const weights = turns.map((t) => Math.max(9, t.text.length) ** 0.72);
+    const total = weights.reduce((a, b) => a + b, 0);
+    for (const [i, { text, emotion, voice }] of turns.entries()) {
+      // Allow each synthesis its own leading and trailing silence, then trim
+      // that silence before aligning the reply. Never truncate a spoken word.
+      const budget = turns.length === 1 ? 4.64 : 0.69 + (4.12 * weights[i]) / total;
+      const x = await model.synth(
+        BrekayDelivery.inflect(text, emotion),
+        BrekayDelivery.cues[emotion][1],
+        voice,
+        budget,
+      );
+      voices.push(perform(x, emotion));
+    }
+    const timing = BrekayDelivery.times(voices.map((y) => Math.ceil((y.length / outputRate) * 1000)));
+    // Use the same millisecond boundaries for captions, facial motion and audio.
+    const last = timing.at(-1);
+    const y = new Float32Array((last.startMs + last.voiceMs - 240) * 48);
+    voices.forEach((v, i) => y.set(v, (timing[i].startMs - 240) * 48));
     lines.push(y);
-    return Math.round((y.length / outputRate) * 1000);
+    return timing;
   }
   function mix(foley, plan) {
     const pcm = new Float32Array(lines.length * slot);
@@ -248,5 +277,5 @@ const BrekaySpeech = (() => {
     const audio = await new OfflineAudioContext(1, outputRate, outputRate).decodeAudioData(sound.buffer);
     await encode(mix(audio.getChannelData(0), plan), mux, source);
   }
-  return { prepare, line, finish };
+  return { prepare, dialogue, finish };
 })();
