@@ -2,7 +2,7 @@
 
 ## Render Cloud tanpa komputer produksi
 
-Buka [Render Cloud](https://brekaymotion.web.id/cloud) dan masuk dengan kata sandi studio. Tulis topik, pilih gaya dan durasi 15 atau 30 detik, lalu pilih **Buat video**. Setelah tugas muncul di **Hasil render**, tab boleh ditutup. Buka halaman yang sama untuk memutar, mengunduh, mengedit, atau menghapus hasil. Periksa akurasi naskah AI sebelum publikasi. Untuk mengatur sendiri setiap adegan, tulis satu baris per lima detik di **Naskah dan arahan adegan**. Pilih nomor adegan untuk meninjau gerak. Tentukan latar dari 33 pilihan atau biarkan otomatis. Mode **Otomatis** mendukung 2–5 orang per adegan dalam dialog dan 0–5 orang dengan narator tunggal atau tanpa narasi. **Satu pemeran** dan **Tanpa karakter** berlaku untuk seluruh video dan mengalihkan dialog ke narator tunggal.
+Buka [Render Cloud](https://brekaymotion.web.id/cloud) dan masuk dengan kata sandi studio. Tulis topik, pilih gaya dan durasi sampai dua menit, lalu pilih **Buat video**. Setelah tugas muncul di **Hasil render**, tab boleh ditutup. Buka halaman yang sama untuk memutar, mengunduh, mengedit, atau menghapus hasil. Periksa akurasi naskah AI sebelum publikasi. Untuk mengatur sendiri setiap adegan, tulis satu baris per adegan di **Naskah dan arahan adegan**. Pilih nomor adegan untuk meninjau gerak. Tentukan latar dari 33 pilihan atau biarkan otomatis. Mode **Otomatis** mendukung 2–5 orang per adegan dalam dialog dan 0–5 orang dengan narator tunggal atau tanpa narasi. **Satu pemeran** dan **Tanpa karakter** berlaku untuk seluruh video dan mengalihkan dialog ke narator tunggal.
 
 Domain utama `brekaymotion.web.id` terhubung ke Worker `brekay-motionos` lewat Custom Domains. Gunakan [akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) selama aktivasi DNS atau penerbitan sertifikat. Kedua alamat menggunakan penyimpanan yang sama dan memerlukan login terpisah. Pertahankan alamat workers.dev untuk koneksi mesin produksi.
 
@@ -16,15 +16,29 @@ Pada Workers Free, [Browser Run](https://developers.cloudflare.com/browser-run/l
 
 Video baru di panel memakai **Mode suara → Dialog karakter**. Tulis topik dan biarkan naskah kosong agar AI membuat percakapan. Pilih **Suara tiap karakter** untuk mencoba sepuluh suara lewat tombol **Dengar**. Arga, Nara, Damar, Alya dan Wira selalu memakai suara yang berbeda. Memilih suara yang sudah digunakan akan menukar suara dua karakter. Pilihan disimpan bersama video dan dipulihkan saat memilih **Edit**. Memutar sampel tidak memakai kuota Browser Run.
 
-Untuk mengarahkan dialog sendiri, buka **Naskah dan arahan adegan → Isi contoh dialog**. Tulis tiga baris untuk 15 detik atau enam baris untuk 30 detik. Tiap baris berdurasi lima detik dengan satu atau dua giliran bicara. Gunakan 3–5 kata pendek per giliran dan maksimal 95 karakter per baris termasuk nama. Tanpa nama, pemeran utama dan satu teman bergantian. Contoh video 15 detik berikut melibatkan tiga tokoh.
+### Durasi dan jeda
+
+**Rapatkan jeda dialog** aktif sejak awal. Pilihan durasi menjadi batas maksimum. Setiap adegan berakhir setelah ucapan terakhir dan reaksi singkat. Balasan antartokoh diberi jeda 95–205 milidetik sesuai emosi, di luar jeda yang dihasilkan suara itu sendiri. Durasi hasil bisa lebih pendek dari pilihan awal. Matikan opsi ini untuk video berdurasi tepat, misalnya dua menit. Setiap adegan lalu mendapat lima detik penuh. Ucapan yang sangat singkat bisa menyisakan jeda lebih panjang pada akhir adegan.
+
+| Durasi pilihan | Baris naskah | Maksimal giliran bicara |
+| --- | ---: | ---: |
+| 15 detik | 3 | 6 |
+| 30 detik | 6 | 12 |
+| 1 menit | 12 | 24 |
+| 1½ menit | 18 | 36 |
+| 2 menit | 24 | 48 |
+
+Untuk naskah manual, buka **Naskah dan arahan adegan → Isi contoh dialog**. Tulis satu atau dua ucapan per baris. Usahakan 3–5 kata pendek per giliran dan maksimal 95 karakter per baris termasuk nama. Tanpa nama, pemeran utama dan satu teman bergantian. Contoh berikut melibatkan tiga tokoh.
 
 ```text
-Nara: Hujan lagi? | Arga: Tenang, sebentar lagi reda.
-Arga: Lihat ke langit! | Nara: Wah, ada pelangi!
-Nara: Kita ke sana, yuk! | Damar: Ayo, ikuti aku!
+Nara: Itu pohon yang tadi, kan? | Arga: Lho, kita muter lagi?
+Damar: Hei, kalian! Lewat sini! | Nara: Eh, itu suara Damar!
+Damar: Kok lama banget? | Arga: Kita tadi keliling dulu.
 ```
 
-Nama pembicara tampil bersama takarir. Hanya ucapannya yang dibacakan. Atur emosi pembicara dan penjawab lewat menu bernama masing-masing. Gerak alis, mata, kepala dan tangan mengikuti emosi, termasuk reaksi pendengar. Pratinjau memperkirakan waktu bicara. Di MP4, pergantian pembicara dan takarir mengikuti waktu audio setiap ucapan, sementara bukaan mulut mengikuti amplitudo suara. Pratinjau dan video baru tidak menampilkan nomor adegan di bagian atas.
+AI menulis cerita panjang per enam adegan dan membawa empat adegan sebelumnya sebagai konteks. Saat mengekspor, Cloudflare memproses video tiap sepuluh detik dalam satu sesi. Persentase kemajuan muncul di hasil render. Video panjang dengan banyak dialog bisa menghabiskan sebagian besar kuota gratis harian.
+
+Nama pembicara tampil bersama takarir. Hanya ucapannya yang dibacakan. Atur emosi pembicara dan penjawab lewat menu bernama masing-masing. Gerak alis, mata, kepala dan tangan mengikuti emosi dan tekanan suara. Pendengar melirik pembicara, mengangguk atau menunjukkan reaksi terkejut. Pratinjau memperkirakan waktu bicara. Di MP4, pergantian pembicara dan takarir mengikuti waktu audio setiap ucapan, sementara bukaan mulut mengikuti amplitudo suara. Pratinjau dan video baru tidak menampilkan nomor adegan di bagian atas.
 
 Untuk narasi tunggal, pilih nama narator pada **Mode suara** dan tekan **Dengar contoh**. **Tanpa narasi** mempertahankan SFX dan melewati sintesis suara. Video lama tetap sama sampai dirender ulang.
 

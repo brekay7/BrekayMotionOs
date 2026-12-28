@@ -62,6 +62,8 @@ const narrator = $("#narrator"),
   listen = $("#listen-voice");
 const { voices, cues, emotion } = BrekayDelivery;
 const isDialogue = () => narrator.value === "cast";
+const tight = $("#tight");
+tight.onchange = () => showScene();
 let voiceMap = [...BrekayDelivery.defaults];
 narrator.add(new Option("Dialog karakter", "cast"));
 for (const [id, name] of Object.entries(voices))
@@ -175,6 +177,14 @@ function directionValues() {
     replyTone: row.children[4].value,
   }));
 }
+function seek(i, reply = false) {
+  if (!preview[i]) return;
+  const turn = preview[i].turns?.[reply ? 1 : 0];
+  const position = turn ? (turn.startMs + turn.voiceMs * 0.42) / 1000 : 1.3;
+  hold = BrekayDelivery.duration(preview.slice(0, i)) / BrekayDelivery.fps + position;
+  start = performance.now();
+  paint(hold);
+}
 function directions(saved) {
   const count = $("#script").value.trim() ? Number(form.elements.seconds.value) / 5 : 0;
   const group = $("#directions");
@@ -210,19 +220,14 @@ function directions(saved) {
     reply.ariaLabel = "Emosi balasan " + (i + 1);
     tones(reply, "Balasan otomatis");
     reply.value = saved ? saved[i]?.replyTone || "auto" : current[i]?.replyTone || "auto";
-    function seek(reply = false) {
-      hold = 5 * i + (reply ? 3.1 : 1.3);
-      start = performance.now();
-      paint(hold);
-    }
-    jump.onclick = () => seek();
+    jump.onclick = () => seek(i);
     shot.onchange =
       people.onchange =
       cue.onchange =
       reply.onchange =
         (event) => {
           showScene();
-          seek(event.target === reply);
+          seek(i, event.target === reply);
         };
     row.append(jump, shot, people, cue, reply);
     group.append(row);
@@ -239,14 +244,33 @@ $("#lead").onchange = () => showScene();
 function example() {
   const lead = BrekayDelivery.actors[Number($("#lead").value)],
     friend = lead === "Nara" ? "Arga" : "Nara";
-  return [
-    lead + ": Hujan lagi? | " + friend + ": Tenang, sebentar lagi reda.",
-    friend + ": Lihat ke langit! | " + lead + ": Wah, ada pelangi!",
-    lead + ": Kok bisa begitu? | " + friend + ": Karena cahaya matahari.",
-    lead + ": Lalu, tetes airnya? | " + friend + ": Membelokkan cahaya itu.",
-    friend + ": Warnanya cantik, ya? | " + lead + ": Indah sekali!",
-    lead + ": Yuk, ke pantai! | " + friend + ": Ayo, kita berangkat!",
+  const exchanges = [
+    ["Yah, hujan lagi.", "Sini, kita neduh dulu."],
+    ["Eh, udah reda!", "Coba lihat ke atas."],
+    ["Wah, ada pelangi!", "Tuh, ada dua malah!"],
+    ["Mana? Aku cuma lihat satu.", "Di atasnya, agak samar."],
+    ["Oh, iya! Aku lihat!", "Cepat, kita foto!"],
+    ["Kamu ikut, dong.", "Oke, sini merapat."],
+    ["Kok nggak kelihatan, ya?", "Coba kameranya dimiringin."],
+    ["Begini?", "Nah, itu pas banget."],
+    ["Eh, ketutup pohon.", "Geser dikit ke kiri."],
+    ["Ke sini?", "Awas, ada genangan!"],
+    ["Aduh, sepatuku basah.", "Tuh, udah kubilang."],
+    ["Kok malah ketawa?", "Lihat pantulan di air!"],
+    ["Eh, pelanginya kebalik!", "Bagus juga, kan?"],
+    ["Kalau difoto dari bawah?", "Coba, aku pegang payung."],
+    ["Jangan gerak dulu.", "Emang aku masuk foto?"],
+    ["Iya, di pantulan air.", "Wah, keren juga!"],
+    ["Sebentar, anginnya kencang.", "Airnya jadi bergelombang."],
+    ["Tunggu sampai tenang.", "Sekarang! Cepat, foto!"],
+    ["Dapat! Coba lihat.", "Lho, kok ada tiga?"],
+    ["Tiga pelangi?", "Bukan, tiga kepala!"],
+    ["Itu kepalaku, sama kamu.", "Terus, yang kecil itu?"],
+    ["Oh, itu burung!", "Pantesan tadi ada suara."],
+    ["Mau foto ulang?", "Nggak, yang ini aja."],
+    ["Padahal tadinya mau pulang.", "Untung kita neduh dulu!"],
   ];
+  return exchanges.map(([a, b]) => lead + ": " + a + " | " + friend + ": " + b);
 }
 $("#example").onclick = () => {
   $("#script").value = example()
@@ -283,6 +307,11 @@ function showScene() {
       ? ["Rintik hujan mulai reda.", "Cahaya membelok di dalam tetes air.", "Pelangi membentang di langit."]
       : [topic];
   const dialog = isDialogue();
+  $("#pacing").hidden = !dialog;
+  $("#duration-heading").textContent = dialog && tight.checked ? "Durasi maksimal" : "Durasi";
+  $("#pace-info").textContent = tight.checked
+    ? "Durasi video mengikuti percakapan."
+    : "Setiap adegan tetap 5 detik.";
   $("#example").hidden = lines.length > 0;
   if (dialog && isDemo)
     rows.splice(0, rows.length, ...example().slice(0, Number(form.elements.seconds.value) / 5));
@@ -308,7 +337,24 @@ function showScene() {
         if (prev?.speaker === turn.speaker && prev.text === turn.text) turn.suggested = prev.suggested;
       });
     });
-    BrekayDelivery.direct(entries, { lead, voiceMap, tone: tone.value });
+    BrekayDelivery.direct(entries, { lead, voiceMap, tone: tone.value, tight: tight.checked });
+    // Reuse measured timings when editing a rendered scene with unchanged audio.
+    entries.forEach((entry, i) => {
+      const original = editedScenes[i]?.turns;
+      if (!original || original.length !== entry.turns?.length) return;
+      if (
+        original.every((t, j) =>
+          ["speaker", "voice", "text", "emotion"].every((key) => entry.turns[j][key] === t[key]),
+        )
+      ) {
+        BrekayDelivery.setTiming(
+          entry,
+          original.map((t) => t.voiceMs),
+          tight.checked,
+          i === entries.length - 1,
+        );
+      }
+    });
   }
   preview = BrekayWorld.plan(topic, entries);
   $("#lead").disabled = $("#casting").value === "none";
@@ -363,12 +409,20 @@ function showScene() {
       ? "Pratinjau naskah sendiri"
       : "Perkiraan latar dari topik. AI mengatur adegan saat render.";
   start = performance.now();
-  hold = 1;
-  paint(1);
+  $("#script").rows = Number(form.elements.seconds.value) > 30 ? 9 : 5;
+  const first = preview[0].turns?.[0];
+  hold = first ? (first.startMs + first.voiceMs * 0.42) / 1000 : 1;
+  paint(hold);
 }
 function paint(time) {
-  const i = Math.floor(time / 5) % preview.length;
-  const turn = BrekayCast.turnAt(cast.plan[i], time % 5);
+  const frame = (time * BrekayDelivery.fps) % BrekayDelivery.duration(preview);
+  const { i, t } = BrekayDelivery.atFrame(preview, frame);
+  const turn = BrekayCast.turnAt(cast.plan[i], t);
+  const selected = $("#directions").children[i]?.firstElementChild;
+  if (selected && !selected.hasAttribute("aria-current")) {
+    $("#directions [aria-current]")?.removeAttribute("aria-current");
+    selected.setAttribute("aria-current", "step");
+  }
   const info = turn
     ? shotLabels[preview[i].shot] + " · " + turn.speaker + " · " + cues[turn.emotion][0]
     : shotLabels[preview[i].shot] +
@@ -377,7 +431,7 @@ function paint(time) {
       (cast.plan[i].emotion ? " · " + cues[cast.plan[i].emotion][0] : "");
   if ($("#scene-info").textContent !== info) $("#scene-info").textContent = info;
   ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
-  BrekayWorld.draw(ctx, look.value, preview, i, time % 5, "full", cast);
+  BrekayWorld.draw(ctx, look.value, preview, i, t, "full", cast);
 }
 function choose(id) {
   family.value = BrekayLooks[id][0];
@@ -390,7 +444,21 @@ function choose(id) {
 family.onchange = () => choose(Object.keys(styles).find((id) => BrekayLooks[id][0] === family.value));
 look.onchange = showScene;
 $("#topic").addEventListener("input", showScene);
-$("#script").addEventListener("input", showScene);
+// Jump to the actual line under the caret, even after earlier scenes are shortened.
+const scriptInput = $("#script");
+function seekLine() {
+  if (!scriptInput.value.trim()) return;
+  const before = scriptInput.value.slice(0, scriptInput.selectionStart).trimStart().split("\n");
+  seek(before.length - 1, isDialogue() && before.at(-1).includes("|"));
+}
+scriptInput.addEventListener("input", () => {
+  showScene();
+  seekLine();
+});
+scriptInput.addEventListener("click", seekLine);
+scriptInput.addEventListener("keyup", (event) => {
+  if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) seekLine();
+});
 $("#next-look").onclick = () => {
   const keys = Object.keys(styles);
   choose(keys[(keys.indexOf(look.value) + 1) % keys.length]);
@@ -455,7 +523,9 @@ function card(job) {
   get(".meta").textContent =
     styles[job.style] +
     " · " +
-    job.seconds +
+    (job.frames
+      ? (job.frames / BrekayDelivery.fps).toLocaleString("id-ID", { maximumFractionDigits: 1 })
+      : job.seconds) +
     " detik · " +
     (job.voice === "cast"
       ? "Dialog karakter"
@@ -464,7 +534,9 @@ function card(job) {
         : "Tanpa narasi");
   get(".state").textContent =
     job.error ||
-    statusText[job.status] + (job.status === "voice" ? " " + job.voiceScene + "/" + job.scenes.length : "");
+    statusText[job.status] +
+      (job.renderPercent ? " " + job.renderPercent + "%" : "") +
+      (job.status === "voice" ? " " + job.voiceScene + "/" + job.scenes.length : "");
   if (job.status === "done") {
     const url = "/api/cloud/" + job.id + ".mp4";
     get("video").src = url + "#t=1";
@@ -477,6 +549,7 @@ function card(job) {
 
     form.elements.seconds.value = String(job.seconds);
     narrator.value = job.voice || "off";
+    tight.checked = job.tight !== false;
     voiceMap = [...(job.voiceMap || BrekayDelivery.defaults)];
     voiceRows();
     tone.value = job.tone || "auto";
@@ -522,12 +595,12 @@ async function refresh() {
     for (const item of [...list.children]) if (!jobs.some((j) => "render-" + j.id === item.id)) item.remove();
     jobs.forEach((job, i) => {
       const current = document.getElementById("render-" + job.id);
-      if (current && current.dataset.status === job.status + (job.voiceScene || "")) {
+      if (current && current.dataset.status === job.status + (job.voiceScene || job.renderPercent || "")) {
         current.querySelector(".remove").disabled = running;
         return;
       }
       const item = card(job);
-      item.dataset.status = job.status + (job.voiceScene || "");
+      item.dataset.status = job.status + (job.voiceScene || job.renderPercent || "");
       if (current) current.replaceWith(item);
       else list.insertBefore(item, list.children[i] || null);
     });
@@ -549,7 +622,10 @@ form.onsubmit = async (event) => {
     casting: $("#casting").value,
     lead: Number($("#lead").value),
   };
-  if (isDialogue()) data.voiceMap = voiceMap;
+  if (isDialogue()) {
+    data.voiceMap = voiceMap;
+    data.tight = tight.checked;
+  }
   if (!data.topic) return report("Isi topik video.");
   if ($("#script").value.trim()) {
     data.directions = directionValues();

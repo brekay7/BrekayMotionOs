@@ -97,6 +97,7 @@ globalThis.BrekayCast = (() => {
         amount: s.players?.length || min(5, max(0, amount)),
         players: s.players,
         turns: s.turns,
+        frames: s.frames,
         action,
         shot: s.shot,
         order: [...featured, ...order.filter((name) => !featured.includes(name))],
@@ -122,12 +123,57 @@ globalThis.BrekayCast = (() => {
     sad: [2, 7, -13, 0.135, 9, 0.5],
     serious: [-3, -7, -3, 0.055, 11, 0.79],
   };
+  // A smooth rise and release for each individual movement, in seconds.
+  function pulse(t, start, peak, end) {
+    return ease((t - start) / (peak - start)) * (1 - ease((t - peak) / (end - peak)));
+  }
+  function performance(scene, turn, j, t, selected, profile) {
+    const age = turn.elapsed;
+    const length = turn.voiceMs / 1000;
+    const phase = actors.indexOf(profile) * 0.73;
+    const response = selected ? age : age - 0.11 - 0.035 * j;
+    const attack = pulse(response, -0.07, min(0.24, length * 0.42), min(0.74, length + 0.08));
+    const release = ease((length - age) / 0.23);
+    const emphasis = pulse(response, length * 0.43, length * 0.74, length + 0.08);
+    const listening = !selected;
+    // Look toward the active speaker or the person we are addressing.
+    const partner = selected ? scene.turns.find((v) => v.speaker !== turn.speaker)?.speaker : turn.speaker;
+    const target = scene.players.indexOf(partner);
+    const slot = (k) => (k % 2 === 0 ? k / 2 : scene.amount - 1 - Math.floor(k / 2));
+    const gaze = target < 0 ? 1 : Math.sign(slot(target) - slot(j)) * (j % 2 === 0 ? 1 : -1);
+    const attention = ease((response + 0.1) / 0.21);
+    const glance = attention * (1 - ease((response - length + 0.15) / 0.6));
+    // Average vocal energy over a few frames so the head and arm do not chatter at syllable speed.
+    const f = Math.floor(t * 24),
+      mouth = scene.mouth;
+    const intensity = mouth
+      ? ((mouth[f - 2] || 0) + 2 * (mouth[f - 1] || 0) + 2 * (mouth[f] || 0) + (mouth[f + 1] || 0)) / 6
+      : 0.52 + 0.3 * sin(12 * age + phase);
+    const stress = selected
+      ? 0.52 * attack + 0.33 * emphasis + 0.3 * intensity * release
+      : 0.34 * attack + 0.2 * emphasis;
+    const question = turn.emotion === "curious";
+    const warm = ["calm", "happy", "excited"].includes(turn.emotion);
+    const surprised = turn.emotion === "amazed";
+    const concern = ["sad", "serious"].includes(turn.emotion);
+    const nod = listening
+      ? (warm ? 0.17 : 0.105) * pulse(response, 0.14, 0.33, 0.57) -
+        (surprised || question ? 0.14 : 0.06) * attack +
+        (warm ? 0.09 : 0) * emphasis
+      : (question ? -0.14 : concern ? 0.085 : 0.075) * emphasis + (surprised ? -0.14 : 0.04) * attack;
+    const lean =
+      (surprised ? -5.5 : question ? 6 : concern ? 3.8 : 2.7) * attack + (listening ? 1.8 : 3.2) * emphasis;
+    const blinkTime = 2.1 + 0.36 * (1 + sin(phase * 2.1));
+    const blink = pulse((t + 0.31 + phase) % blinkTime, 0, 0.055, 0.145);
+    return { stress, attack, emphasis, release, nod, lean, blink, gaze, glance, intensity };
+  }
   function pose(plan, i, t, j, profile, local = false) {
-    const { amount } = plan[i];
-    const turn = turnAt(plan[i], t);
-    const selected = turn && plan[i].players[j] === turn.speaker;
+    const scene = plan[i];
+    const { amount } = scene;
+    const turn = turnAt(scene, t);
+    const selected = turn && scene.players[j] === turn.speaker;
     const speaker = turn ? selected && turn.active : (i + Math.floor(t / 2.5)) % amount === j;
-    const emotion = turn?.emotion ?? plan[i].emotion ?? "neutral";
+    const emotion = turn?.emotion ?? scene.emotion ?? "neutral";
     const mood =
       turn && !selected
         ? {
@@ -140,13 +186,20 @@ globalThis.BrekayCast = (() => {
           }[emotion] || "neutral"
         : emotion;
     const [lift, slope, smile, tilt, eyes, energy] = expressions[mood] || expressions.neutral;
-    const reaction = turn ? ease((turn.elapsed + 0.06) / 0.28) : 1;
-    let action = plan[i].action;
+    const motion = turn ? performance(scene, turn, j, t, selected, profile) : null;
+    const reaction = turn ? ease((turn.elapsed + (selected ? 0.065 : -0.055)) / 0.22) : 1;
+    let action = scene.action;
     if (turn && !["walk", "rain"].includes(action)) {
-      if (!selected) action = "talk";
-      else if (emotion === "excited") action = "cheer";
-      else if (/lihat|tunjuk|itu dia/i.test(turn.text)) action = "point";
-      else if (/hai\b|halo|dadah/i.test(turn.text)) action = "wave";
+      if (/\b(lihat|tunjuk|itu dia|di sana|di situ|sebelah|tuh|ke atas|pelangi)\b/i.test(turn.text))
+        action = selected ? "point" : "up";
+      else if (!selected) action = "talk";
+      else if (/\b(hai|halo|dadah|sini|sampai jumpa)\b/i.test(turn.text)) action = "wave";
+      else if (/\b(ambil|bawah|jatuh|merunduk|di tanah)\b/i.test(turn.text)) action = "low";
+      else if (
+        emotion === "excited" &&
+        /\b(hore|yeay|akhirnya|asyik|berhasil|menang|dapat)\b/i.test(turn.text)
+      )
+        action = "cheer";
       else action = "talk";
     }
     const facingRight = profile.position === "right" && amount === 1 ? false : j % 2 === 0;
@@ -160,18 +213,42 @@ globalThis.BrekayCast = (() => {
     const walking = action === "walk";
     const beat = (5 * i + t) * (walking ? 6.5 : 8.5) + j * 1.77;
     const gait = (walking ? 0.88 : 1 - begin + leaving) * moving;
-    const gesture =
-      turn && action !== "rain"
-        ? reaction * energy * moving * (selected ? 1 : 0.64)
-        : ease((t - 0.56 - j * 0.07) / 0.65) * (1 - ease((t - 3.82) / 0.97)) * moving;
-    const jump = action === "cheer" ? max(0, sin((t - 0.52 - j * 0.14) * 5)) ** 1.7 * gesture : 0;
-    const bob = (3 * sin(beat * 0.5) + 4 * abs(sin(beat)) * gait) * moving;
-    const size = local ? ((profile.size || 27) * 7.2) / 320 : 0.54;
+    const gesture = turn
+      ? action === "rain"
+        ? moving
+        : reaction *
+          energy *
+          moving *
+          (selected ? 0.24 + 0.34 * motion.release + 0.58 * motion.stress : 0.26 + 0.6 * motion.stress)
+      : ease((t - 0.56 - j * 0.07) / 0.65) * (1 - ease((t - 3.82) / 0.97)) * moving;
+    const jump =
+      action === "cheer"
+        ? (turn ? pulse(turn.elapsed, 0.02, 0.28, 0.61) : max(0, sin((t - 0.52 - j * 0.14) * 5)) ** 1.7) *
+          gesture
+        : 0;
+    const bob =
+      (3 * sin(beat * 0.5) +
+        4 * abs(sin(beat)) * gait -
+        (motion?.stress || 0) * 10 +
+        (motion?.nod || 0) * 26) *
+      moving;
+    const pair = turn && amount === 2 && action !== "rain" && action !== "walk" && !local;
+    const size = local ? ((profile.size || 27) * 7.2) / 320 : pair ? 0.65 : 0.54;
     const scale = min(
       size,
-      amount === 5 ? 0.31 : amount === 4 ? 0.36 : amount === 3 ? 0.43 : amount === 2 ? 0.55 : 0.84,
+      amount === 5
+        ? 0.31
+        : amount === 4
+          ? 0.36
+          : amount === 3
+            ? 0.43
+            : amount === 2
+              ? pair
+                ? 0.65
+                : 0.55
+              : 0.84,
     );
-    const pad = scale * 185 + 24,
+    const pad = scale * 185 + (pair ? 42 : 24),
       slot = (720 - 2 * pad) / max(1, amount - 1);
     const home =
       profile.position === "center" && amount === 1
@@ -180,7 +257,9 @@ globalThis.BrekayCast = (() => {
           ? pad + idx * slot
           : 720 - pad - idx * slot;
     const dx =
-      (walking ? (t / 5) * (amount === 1 ? 295 : amount === 2 ? 125 : 15) : 6 * sin(t * 0.73 + j)) * moving;
+      (walking
+        ? (t / (scene.frames ? scene.frames / 24 : 5)) * (amount === 1 ? 295 : amount === 2 ? 125 : 15)
+        : 6 * sin(t * 0.73 + j) + (motion?.stress || 0) * (amount === 2 ? 9 : 3)) * moving;
     const x =
       max(pad - 19, min(720 - pad + 19, home + dir * dx)) -
       dir * (1 - begin + leaving) * (idx ? 48 : 271) * moving;
@@ -203,7 +282,7 @@ globalThis.BrekayCast = (() => {
       bob,
       moving,
       opacity,
-      face: { lift, slope, smile, tilt, eyes, mood, selected, turn, reaction },
+      face: { lift, slope, smile, tilt, eyes, mood, selected, turn, reaction, motion },
     };
   }
   function draw(c, plan, i, t, j, p, local = false, torso = null) {
@@ -254,17 +333,22 @@ globalThis.BrekayCast = (() => {
     c.lineJoin = "round";
     c.translate(x, y);
     if (face.turn && face.selected) {
+      c.save();
+      c.globalAlpha *= 0.25 + 0.75 * face.reaction * face.motion.release;
       const radius = scale * 278;
       const aura = c.createRadialGradient(0, -radius, 0, 0, -radius, radius);
       aura.addColorStop(0, p.accent + "90");
       aura.addColorStop(1, p.accent + "00");
       ball(0, -radius, radius, radius, aura);
+      c.restore();
     }
     c.scale(dir * scale, scale);
     ball(0, 0, 126 - 20 * jump, 16, "#06051257");
     c.translate(-160, -538 - 70 * jump);
     const low = action === "low" ? gesture : 0;
-    const lean = low * 14 + sin(beat * 0.43) * 1.3 * moving + (speaker ? 2 : 0) * gesture;
+    const m = face.motion;
+    const lean =
+      low * 14 + sin(beat * 0.43) * 1.3 * moving + (m ? -m.lean * moving : (speaker ? 2 : 0) * gesture);
     const sway = 6 * sin(beat * 0.5) * moving;
     // Plant each foot in alternation, flex the knee and lift the heel on recovery.
     for (let sign of [-1, 1]) {
@@ -285,18 +369,27 @@ globalThis.BrekayCast = (() => {
     c.translate(-160, -363);
     function arm(sign) {
       const active = sign === 1,
-        speak = chat && speaker;
+        speak = chat && (m ? face.selected : speaker);
       const lift =
         action === "cheer"
           ? 2.16
           : active
-            ? { point: 1.28, up: 1.47, low: 0.39, talk: speak ? 0.91 : 0.22, rain: 1.11, wave: 1.25 }[
-                action
-              ] || 0.14
+            ? {
+                point: 1.28,
+                up: 1.47,
+                low: 0.39,
+                talk: speak ? (m ? 1.06 : 0.91) : 0.22,
+                rain: 1.11,
+                wave: 1.25,
+              }[action] || 0.14
             : action === "wave"
               ? 0.24
               : 0.05;
-      let a = 0.32 + lift * gesture - sign * sin(beat) * gait * 0.44;
+      const accent =
+        m && speak
+          ? (active ? m.emphasis * 0.29 : m.attack * (face.mood === "curious" ? 0.84 : 0.41)) * moving
+          : 0;
+      const a = 0.32 + lift * gesture + accent - sign * sin(beat) * gait * 0.44;
       const b =
         a +
         gesture *
@@ -308,7 +401,9 @@ globalThis.BrekayCast = (() => {
                 : action === "rain"
                   ? 1.47
                   : speak
-                    ? 0.57 + 0.25 * sin(beat)
+                    ? m
+                      ? 0.61 + m.stress * 0.4 + 0.11 * sin(beat)
+                      : 0.57 + 0.25 * sin(beat)
                     : 0.38
             : 0.09);
       const sx = 160 + sign * 57,
@@ -324,6 +419,14 @@ globalThis.BrekayCast = (() => {
         py = hy + cos(b) * 18;
       ball(px, py, 20, 20, ink);
       ball(px, py, 17, 17, skin);
+      if (m && active && speak && gesture > 0.42) {
+        // The palm turns upward to ask, opens to reassure, then relaxes.
+        const angle = b + (face.mood === "curious" ? 0.65 : 0.36);
+        for (let finger = -1; finger <= 1; finger++) {
+          const k = angle + finger * 0.3;
+          line(px, py, px + sin(k) * (23 - abs(finger) * 3), py + cos(k) * (23 - abs(finger) * 3), 9, skin);
+        }
+      }
       if (active && gesture > 0.38 && ["point", "up", "low"].includes(action))
         limb(px, py, px + sin(b) * 31, py + cos(b) * 31, 10, skin);
       else if (active && gesture > 0.28 && action === "wave")
@@ -359,12 +462,11 @@ globalThis.BrekayCast = (() => {
       for (let v of [287, 314, 341]) ball(174, v, 4, 4, ivory);
       ball(160, 225, 29, 22, skin);
       c.translate(160, 201);
-      const nod =
-        face.turn && !face.selected
-          ? 0.12 * sin(face.turn.elapsed * 6.5) * face.reaction
-          : 0.024 * sin(beat * 0.51);
-      c.rotate(aim * 0.14 + (face.tilt + nod) * moving);
-      c.translate(-160, -201);
+      const nod = (m?.nod || 0) + 0.024 * sin(beat * 0.51);
+      const follow = m ? (m.gaze - 1) * m.glance : 0;
+      const feeling = m?.attack || 0;
+      c.rotate(aim * 0.14 + (face.tilt * (m ? 0.45 + 0.55 * face.reaction : 1) + nod) * moving);
+      c.translate(-160 + follow * 5, -201);
       const hair = p.hairColor;
       if (p.hair === "scarf") rounded(51, 30, 216, 218, 76, hair);
       if (p.hair === "bun") for (let k of [-1, 1]) ball(160 + 72 * k, 58, 40, 39, hair);
@@ -376,7 +478,13 @@ globalThis.BrekayCast = (() => {
       if (p.hair === "curls")
         for (let j = 0; j < 8; j++) ball(75 + j * 23, 84 - 39 * sin(j * 0.43), 29, 28, hair);
       else ball(209, 76, 46, 41, hair);
-      const blink = moving && (t + j * 0.69) % 2.9 < 0.115;
+      const blink = m ? m.blink * moving : Number(moving && (t + j * 0.69) % 2.9 < 0.115);
+      const eyeHeight = max(
+        1.5,
+        (face.eyes + (m ? (face.mood === "happy" ? -4 : 3) * feeling : 0)) * (1 - blink),
+      );
+      const happy = m && ["happy", "excited"].includes(face.mood);
+      if (happy) for (const k of [-1, 1]) ball(173 + k * 61, 178, 13, 7, "#e853535c");
       for (let k of [-1, 1]) {
         const x = 172 + 38 * k,
           y = 152 + aim * 10 + (face.mood === "sad" ? 6 : 0);
@@ -385,22 +493,43 @@ globalThis.BrekayCast = (() => {
           rounded(x - 27, y - 20, 54, 41, 21, skin);
           line(165, y, 178, y, 5, ink);
         }
-        const brow = 118 - face.lift,
+        const brow =
+            118 -
+            face.lift -
+            (m ? feeling * (face.mood === "curious" && k === 1 ? 14 : 6) + m.emphasis * 3 : 0),
           angle = k * face.slope;
         line(x - 14, brow - angle, x + 13, brow + angle, 6, ink);
-        const gaze = face.turn && !face.selected ? 8 : 4;
-        ball(x + gaze, y, 8, blink ? 2 : face.eyes, ink);
-        if (!blink) ball(x + gaze + 2, y - 5, 3, 3, ivory);
+        const gaze = m ? m.gaze * (4 + 5 * m.glance) : 4;
+        if (m && eyeHeight > 3) {
+          ball(x, y, 17, eyeHeight + 2, ivory);
+          ball(x + gaze, y, 8, eyeHeight, ink);
+          ball(x + gaze + 2, y - eyeHeight * 0.37, 2.8, 2.8, ivory);
+        } else {
+          ball(x + gaze, y, 8, eyeHeight, ink);
+          if (!blink) ball(x + gaze + 2, y - 5, 3, 3, ivory);
+        }
       }
       const { mouth } = plan[i];
-      const opening = mouth ? mouth[Math.min(119, Math.floor(t * 24))] : Number(sin(beat * 2.5) > 0.04);
+      const f = Math.min(mouth?.length - 1, Math.floor(t * 24));
+      const opening = mouth
+        ? m
+          ? 0.76 * mouth[f] + 0.16 * (mouth[f - 1] || 0) + 0.08 * (mouth[f + 1] || 0)
+          : mouth[f]
+        : m
+          ? max(0, sin(beat * 2.5)) ** 0.65
+          : Number(sin(beat * 2.5) > 0.04);
       if (speaker && moving && opening > 0.1) {
-        ball(175, 193, face.mood === "amazed" ? 10 : face.smile > 12 ? 18 : 14, 3 + 10 * opening, ink);
-        if (face.smile > 12 && opening > 0.6) ball(175, 198, 9, 3, "#fa8467");
+        const jaw = m ? min(1, opening * 1.08) : opening;
+        const width = face.mood === "amazed" ? 10 : face.smile > 12 ? 18 : m ? 10 + 6 * jaw : 14;
+        ball(175, 193, width, 3 + 10 * jaw, ink);
+        if (happy && jaw > 0.46) ball(175, 189, 12, 2.7, ivory);
+        if (jaw > 0.6 && (m || face.smile > 12)) ball(175, 198, width * 0.53, 3, "#fa8467");
+      } else if (m && !face.selected && feeling > 0.48 && ["amazed", "excited"].includes(face.turn.emotion)) {
+        ball(175, 193, 7, 4 + 4 * feeling, ink);
       } else {
         c.beginPath();
         c.moveTo(158, 190);
-        const curve = 190 + face.smile;
+        const curve = 190 + face.smile * (m ? 0.7 + 0.42 * face.reaction + 0.21 * feeling : 1);
         c.quadraticCurveTo(175, curve, 192, 190);
         c.lineWidth = 5;
         c.strokeStyle = ink;

@@ -6,7 +6,7 @@ Studio web untuk membuat video vertikal 30 detik dengan narasi AI bahasa Indones
 
 [Persiapan produksi](#persiapan-produksi) · [Masterplan](docs/BREKAY_MOTIONOS_MASTERPLAN.md) · [PRD](docs/PRD.md)
 
-[Render Cloud](https://brekaymotion.web.id/cloud) membuat MP4 vertikal 15 atau 30 detik, 720p, dengan suara Indonesia, teks dan SFX tanpa komputer produksi. Mode awal **Dialog karakter** memasangkan suara berbeda untuk Arga, Nara, Damar, Alya dan Wira. Isi topik untuk membuat percakapan otomatis atau tulis satu baris per adegan seperti `Nara: Itu suara apa? | Arga: Sepertinya petir.` Pilih **Suara tiap karakter** untuk mendengar dan menukar suara. **Emosi → Otomatis** mengikuti cerita dan bisa diubah per ucapan. Mode narator tunggal dan **Tanpa narasi** juga tersedia. Profil khusus dan penyedia suara eksternal ada di studio utama.
+[Render Cloud](https://brekaymotion.web.id/cloud) membuat MP4 vertikal 720p hingga dua menit dengan suara Indonesia, teks dan SFX tanpa komputer produksi. Mode awal **Dialog karakter** memasangkan suara berbeda untuk Arga, Nara, Damar, Alya dan Wira. Isi topik untuk membuat percakapan otomatis atau tulis satu baris per adegan seperti `Nara: Itu suara apa? | Arga: Sepertinya petir.` Pilih **Suara tiap karakter** untuk mendengar dan menukar suara. **Emosi → Otomatis** mengikuti cerita dan bisa diubah per ucapan. Mode narator tunggal dan **Tanpa narasi** juga tersedia. Profil khusus dan penyedia suara eksternal ada di studio utama.
 
 [Akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) · [Panduan deployment Cloudflare](cloudflare/README.md)
 
@@ -27,7 +27,7 @@ Katalog dinamis memuat 3 gaya Brekay serta 17 interpretasi [Bang Motion](https:/
 
 Di studio utama pilih profil **Seluruh tubuh**, gerak aktif dan tampilan otomatis. Tokoh utama mempertahankan profilnya, sedangkan pemeran pendukung berasal dari koleksi ilustrasi. Arahan seperti “Nara berjalan sendiri”, “dua sahabat berbincang”, “mereka bertiga menunjuk pelangi” atau “lima anak melambai” mengatur jumlah dan gerak. Kata ganti seperti “mereka” dapat meneruskan kelompok terakhir. Pratinjau memakai ilustrasi sederhana. Saat render, profil utama memakai wajah dan kostum yang tersimpan. Mode potret dan gerak diam mempertahankan satu profil.
 
-Untuk memilih pemeran dan latar per adegan, buka **Render Cloud → Naskah dan arahan adegan**. Gunakan satu baris untuk setiap lima detik. Pilih nomor untuk melihat adegan, lalu tentukan latar dan jumlah pemeran. Pilihan jumlah per adegan aktif dalam mode otomatis. Video lama perlu dirender ulang untuk memakai perubahan ini.
+Untuk memilih pemeran dan latar per adegan, buka **Render Cloud → Naskah dan arahan adegan**. Gunakan satu baris per adegan, maksimal 24 baris. **Rapatkan jeda dialog** mengikuti panjang ucapan. Matikan opsi ini untuk mempertahankan durasi tepat 15, 30, 60, 90 atau 120 detik. Pilih nomor untuk melihat adegan, lalu tentukan latar dan jumlah pemeran. Pilihan jumlah per adegan aktif dalam mode otomatis. Video lama perlu dirender ulang untuk memakai perubahan ini.
 
 ## Studio Karakter dan Voice Studio
 

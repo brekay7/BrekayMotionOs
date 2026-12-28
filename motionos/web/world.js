@@ -141,6 +141,14 @@ globalThis.BrekayWorld = (() => {
           options[0] ||
           shot;
       }
+      // Dialogue often continues in the same place. Do not cut to an unrelated
+      // diagram just because the next response does not name a location.
+      if (s.turns?.length) {
+        const last = previous.at(-1);
+        const update = /\b(reda|cerah)\b/i.test(s.text) && ["rain", "storm"].includes(last) ? "sky" : direct;
+        const place = update === "sound" && key !== "sound" && last ? null : update;
+        shot = shots.includes(s.shot) ? s.shot : place || last || key || "village";
+      }
       if (shots.includes(s.override)) shot = s.override;
       previous.push(shot);
       const change = /turun|menurun|jatuh|berkurang|merosot|tenggelam/i.test(s.text) ? -1 : 1;
@@ -156,7 +164,8 @@ globalThis.BrekayWorld = (() => {
       light = "#" + l,
       accent = "#" + a,
       white = "#fffaf0";
-    const u = t / 5,
+    const duration = scene.frames ? scene.frames / 24 : 5;
+    const u = t / duration,
       T = 5 * i + t,
       n = scenes.length,
       progress = (i + u) / n;
@@ -1375,7 +1384,9 @@ globalThis.BrekayWorld = (() => {
       box(x, 1145, w, 5, white + "4a", 2);
       if (j <= i) box(x, 1145, w * (j < i ? 1 : u), 5, accent, 2);
     }
-    const edge = i && t < 0.34 ? 1 - t / 0.34 : i < n - 1 && t > 4.66 ? 1 - (5 - t) / 0.34 : 0;
+    const wipe = turn ? 0.105 : 0.34;
+    const edge =
+      i && t < wipe ? 1 - t / wipe : i < n - 1 && t > duration - wipe ? 1 - (duration - t) / wipe : 0;
     if (edge > 0 && transition !== "cut") {
       const f = smooth(edge);
       if (transition === "iris" || transition === "bounce") circle(360, Y, 925 * f, accent);
@@ -1385,8 +1396,8 @@ globalThis.BrekayWorld = (() => {
       } else if (transition === "dissolve" || transition === "pan") {
         c.globalAlpha = f;
         box(0, 0, 720, 1280, base);
-      } else if (transition === "page") box(0, t < 1 ? -1280 * (1 - f) : 1280 * (1 - f), 720, 1281, white);
-      else box(t < 1 ? -720 * (1 - f) : 720 * (1 - f), 0, 721, 1280, accent);
+      } else if (transition === "page") box(0, t < wipe ? -1280 * (1 - f) : 1280 * (1 - f), 720, 1281, white);
+      else box(t < wipe ? -720 * (1 - f) : 720 * (1 - f), 0, 721, 1280, accent);
     }
     c.restore();
   }

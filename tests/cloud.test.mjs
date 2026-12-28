@@ -470,3 +470,135 @@ test("a short script can recover from invalid AI direction tags on the free mode
   assert.equal(result[1].turns[0].voice, "M2");
   assert.equal(result[2].turns[0].emotion, "excited");
 });
+
+test("dialogue cues follow the measured audio and provide short, expressive gaps", () => {
+  const job = parseClip(exchange);
+  assert.equal(job.tight, true);
+  assert.equal(parseClip({ ...exchange, tight: "true" }), null);
+  const [sad, bright] = job.scenes;
+  delivery.setTiming(sad, [1180, 1450]);
+  delivery.setTiming(bright, [1180, 1450]);
+  const gap = (scene) => scene.turns[1].startMs - scene.turns[0].startMs - scene.turns[0].voiceMs;
+  assert.equal(gap(sad), 205);
+  assert.equal(gap(bright), 95);
+  assert.ok(sad.frames > bright.frames);
+  const finish = sad.turns[1].startMs + sad.turns[1].voiceMs;
+  const cut = (sad.frames * 1000) / 24;
+  assert.ok(cut > finish && cut - finish < 200);
+  assert.deepEqual(delivery.atFrame(job.scenes, sad.frames), { i: 1, t: 0 });
+  assert.equal(delivery.atFrame(job.scenes, sad.frames - 1).i, 0);
+  assert.ok(delivery.duration(job.scenes) < 360);
+  delivery.setTiming(sad, [2340, 2100], true, true);
+  assert.ok(sad.turns[1].startMs + 2100 <= (sad.frames / 24) * 1000);
+  const exact = parseClip({ ...exchange, tight: false });
+  assert.equal(delivery.duration(exact.scenes), 360);
+  assert.equal(delivery.emotion({ speaker: "Nara", text: "Jangan takut, aku di sini." }), "calm");
+  assert.equal(delivery.emotion({ speaker: "Damar", text: "Ya ampun!" }), "amazed");
+});
+test("speakers accent their gestures and listeners track the active character", () => {
+  const job = parseClip(exchange);
+  const plan = BrekayCast.plan(job.scenes);
+  const s = plan[2];
+  const actor = (j) => BrekayCast.actors.find((a) => a.name === s.players[j]);
+  const lead = s.players.indexOf(s.turns[0].speaker);
+  const listener = s.players.indexOf(s.turns[1].speaker);
+  const pose = (j, t) => BrekayCast.pose(plan, 2, t, j, actor(j));
+  assert.ok(pose(lead, 0.36).face.motion.attack > pose(lead, 0.16).face.motion.attack);
+  assert.ok(pose(listener, 0.68).face.motion.nod !== pose(listener, 0.15).face.motion.nod);
+  assert.ok(pose(listener, 0.54).face.motion.glance > 0.95);
+  s.mouth = new Float32Array(120);
+  const calm = pose(lead, 0.42).gesture;
+  s.mouth.fill(0.85);
+  assert.ok(pose(lead, 0.42).gesture > calm);
+  for (let j = 0; j < s.amount; j++)
+    for (let t = 0; t < 4.8; t += 0.1) {
+      const p = pose(j, t);
+      for (const value of [p.x, p.y, p.bob, p.gesture, p.jump, ...Object.values(p.face.motion)])
+        assert.ok(Number.isFinite(value));
+    }
+});
+test("a two-minute script has 24 editable scenes, 48 turns and bounded writing batches", async () => {
+  for (const seconds of [15, 30, 60, 90, 120]) {
+    const job = parseClip({
+      ...input,
+      seconds,
+      voice: "cast",
+      tight: false,
+      script: Array(seconds / 5).fill("Nara: Yuk, berangkat! | Arga: Ayo!"),
+    });
+    assert.equal(job.scenes.length, seconds / 5);
+    assert.equal(delivery.duration(job.scenes), seconds * 24);
+  }
+  for (const seconds of [0, 119, 121, 180]) assert.equal(parseClip({ ...input, seconds }), null);
+  let calls = 0;
+  const ai = {
+    run: async (model, { messages }) => {
+      if (calls) assert.ok(messages[1].content.includes("Pos " + calls));
+      calls++;
+      return {
+        response: Array(6)
+          .fill("forest|Arga|curious|Kita di mana?|Nara|happy|Pos " + calls + ", sebentar lagi!")
+          .join("\n"),
+      };
+    },
+  };
+  const scenes = await writeScenes(ai, parseClip({ ...input, voice: "cast", seconds: 120, tight: false }));
+  assert.equal(calls, 4);
+  assert.equal(scenes.flatMap((s) => s.turns).length, 48);
+  assert.equal(delivery.duration(scenes), 2880);
+  assert.equal(delivery.atFrame(scenes, 2879).i, 23);
+  assert.ok(scenes.every((s) => s.turns[0].voice === "M4"));
+});
+test("Cloud MP4 streaming supports ranges across chunks and seeking to the final frame", async () => {
+  const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  const chunk = 192 * 1024;
+  const data = Uint8Array.from({ length: chunk * 3 + 47 }, (_, i) => i % 197);
+  const ctx = {
+    blockConcurrencyWhile: (fn) => fn(),
+    storage: {
+      get: () => [{ status: "done", id, size: data.length }],
+      sql: {
+        exec: (query, key, part) => [{ data: data.slice(part * chunk, (part + 1) * chunk).buffer }].values(),
+      },
+    },
+  };
+  for (const [range, first, end] of [
+    [null, 0, data.length],
+    ["bytes=196600-196616", 196600, 196617],
+    ["bytes=-58", data.length - 58, data.length],
+  ]) {
+    const req = new Request("https://local/api/cloud/" + id + ".mp4", { headers: range ? { range } : {} });
+    const response = await cloudRequest(ctx, req);
+    assert.equal(response.status, range ? 206 : 200);
+    assert.equal(+response.headers.get("content-length"), end - first);
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), data.slice(first, end));
+  }
+});
+
+test("casual AI dialogue keeps the setting and respects formal and manual scripts", async () => {
+  const lines = [
+    "Arga: Sepertinya kita tersesat! | Nara: Tenang, saya tahu jalan.",
+    "Arga: Bagaimana kalau hujan? | Nara: Kita neduh dulu.",
+    "Nara: Sudah reda. | Arga: Ayo!",
+  ];
+  const job = parseClip({ ...input, voice: "cast", topic: "Perjalanan di hutan" });
+  const ai = { run: async () => ({ response: lines.join("\n") }) };
+  const scenes = await writeScenes(ai, job);
+  assert.equal(scenes[0].text, "Kayaknya kita nyasar! Tenang, aku tahu jalan.");
+  assert.equal(scenes[0].turns[0].emotion, "serious");
+  assert.deepEqual(
+    (await writeScenes(ai, { ...job, topic: "Percakapan formal" })).map(delivery.scriptLine),
+    lines,
+  );
+  assert.deepEqual(parseClip({ ...job, script: lines }).scenes.map(delivery.scriptLine), lines);
+  const script = [
+    "Arga: Ada pelangi! | Nara: Mana?",
+    "Nara: Oh, iya! | Arga: Bagus, kan?",
+    "Arga: Ayo pulang! | Nara: Yuk!",
+  ];
+  const short = parseClip({ ...job, script });
+  assert.deepEqual(
+    BrekayWorld.plan("Pelangi", short.scenes).map((scene) => scene.shot),
+    ["rainbow", "rainbow", "rainbow"],
+  );
+});

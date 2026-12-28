@@ -125,14 +125,14 @@ const BrekaySpeech = (() => {
 
   const outputRate = 48000,
     slot = outputRate * 5;
-  function perform(x, emotion) {
+  function perform(x, emotion, cast) {
     // Trim only outer silence. Keep the original pauses between phrases.
     let begin = 0,
       end = x.length;
     while (begin < end && Math.abs(x[begin]) < 0.003) begin++;
     while (end > begin && Math.abs(x[end - 1]) < 0.003) end--;
     if (end - begin < rate * 0.14) throw Error("silence");
-    x = x.subarray(Math.max(0, begin - 1600), Math.min(x.length, end + 3400));
+    x = x.subarray(Math.max(0, begin - (cast ? 1100 : 1600)), Math.min(x.length, end + (cast ? 1700 : 3400)));
     const [, , contour, level] = BrekayDelivery.cues[emotion];
     const size = Math.min(Math.ceil((x.length * outputRate) / rate), Math.floor(outputRate * 4.6));
     const y = new Float32Array(size);
@@ -170,42 +170,64 @@ const BrekaySpeech = (() => {
     const voices = [];
     const weights = turns.map((t) => Math.max(9, t.text.length) ** 0.72);
     const total = weights.reduce((a, b) => a + b, 0);
-    for (const [i, { text, emotion, voice }] of turns.entries()) {
+    for (const [i, { text, emotion, voice, speaker }] of turns.entries()) {
       // Allow each synthesis its own leading and trailing silence, then trim
       // that silence before aligning the reply. Never truncate a spoken word.
       const budget = turns.length === 1 ? 4.64 : 0.69 + (4.12 * weights[i]) / total;
+      // A quick answer picks up the previous speaker's momentum. Reassurance takes a breath.
+      const pace =
+        speaker && i
+          ? ["calm", "sad"].includes(emotion)
+            ? 0.98
+            : turns[0].text.endsWith("?")
+              ? 1.035
+              : 1
+          : 1;
       const x = await model.synth(
         BrekayDelivery.inflect(text, emotion),
-        BrekayDelivery.cues[emotion][1],
+        BrekayDelivery.cues[emotion][1] * pace,
         voice,
         budget,
       );
-      voices.push(perform(x, emotion));
+      voices.push(perform(x, emotion, speaker));
     }
-    const timing = BrekayDelivery.times(voices.map((y) => Math.ceil((y.length / outputRate) * 1000)));
-    // Use the same millisecond boundaries for captions, facial motion and audio.
-    const last = timing.at(-1);
-    const y = new Float32Array((last.startMs + last.voiceMs - 240) * 48);
-    voices.forEach((v, i) => y.set(v, (timing[i].startMs - 240) * 48));
-    lines.push(y);
+    const timing = BrekayDelivery.times(
+      voices.map((y) => Math.ceil(y.length / 48)),
+      turns[0].speaker ? turns : undefined,
+    );
+    lines.push(voices);
     return timing;
   }
   function mix(foley, plan) {
-    const pcm = new Float32Array(lines.length * slot);
-    for (const [i, voice] of lines.entries()) {
-      const offset = Math.floor(outputRate * 0.24);
-      const envelope = new Float32Array(120);
-      for (let j = 0; j < slot; j++) {
-        const k = j - offset,
-          at = i * slot + j;
-        const v = voice[k] || 0;
-        // Duck effects before consonants and recover gradually after the last word.
-        const duck = Math.max(0, Math.min(1, (k + 4800) / 4800, (voice.length + 10080 - k) / 10080));
-        const sample = v + (foley[at + 1024] || 0) * (0.6 - 0.42 * duck);
-        pcm[at] = Math.max(-0.98, Math.min(0.98, sample));
-        envelope[Math.floor(j / 2000)] += (v * v) / 2000;
+    const frameSamples = outputRate / BrekayDelivery.fps;
+    const pcm = new Float32Array(BrekayDelivery.duration(plan) * frameSamples);
+    let offset = 0;
+    for (const [i, voices] of lines.entries()) {
+      const { turns, frames = BrekayDelivery.maxFrames } = plan[i];
+      const length = frames * frameSamples;
+      const envelope = new Float32Array(frames);
+      const voice = new Float32Array(length);
+      voices.forEach((samples, j) => {
+        const at = (turns?.[j].startMs ?? 240) * 48;
+        if (at + samples.length > length) throw Error("length");
+        voice.set(samples, at);
+      });
+      // Keep the original speed of the foley. Crossfade the two ends of the
+      // source scene so the transition sweep stays centred on the actual cut.
+      const start = (turns?.[0].startMs ?? 240) * 48;
+      const end = turns ? (turns.at(-1).startMs + turns.at(-1).voiceMs) * 48 : start + voices[0].length;
+      const fade = Math.min(length / 3, 6000);
+      for (let j = 0; j < length; j++) {
+        const k = (i % 6) * slot + j + 1024;
+        const w = Math.max(0, Math.min(1, (j - length / 2) / fade + 0.5));
+        const fx = (foley[k] || 0) * (1 - w) + (foley[k + slot - length] || 0) * w;
+        const duck = Math.max(0, Math.min(1, (j - start + 4800) / 4800, (end + 10080 - j) / 10080));
+        const sample = voice[j] + fx * (turns?.length ? 0.36 - 0.22 * duck : 0.6 - 0.42 * duck);
+        pcm[offset + j] = Math.max(-0.98, Math.min(0.98, sample));
+        envelope[Math.floor(j / frameSamples)] += (voice[j] * voice[j]) / frameSamples;
       }
-      plan[i].mouth = envelope.map((x) => Math.min(1, Math.sqrt(x) * 10));
+      plan[i].mouth = envelope.map((x) => Math.min(1, Math.sqrt(x) * 9));
+      offset += length;
     }
     return pcm;
   }

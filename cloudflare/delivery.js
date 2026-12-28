@@ -39,7 +39,25 @@ const BrekayDelivery = (() => {
   function emotion(scene, mode = "auto") {
     if (scene.tone && scene.tone !== "auto") return scene.tone;
     if (mode !== "auto") return mode;
+    if (
+      scene.speaker &&
+      /\b(tenang|jangan (khawatir|takut|sedih|panik)|nggak apa-apa|aku di sini|pelan-pelan)\b/i.test(
+        scene.text,
+      )
+    )
+      return "calm";
+    if (
+      scene.speaker &&
+      /\b(nyasar|tersesat|takut|awas|bahaya)\b/i.test(scene.text) &&
+      !scene.text.endsWith("?")
+    )
+      return "serious";
     if (scene.speaker && scene.suggested && scene.suggested !== "neutral") return scene.suggested;
+    if (scene.speaker) {
+      if (/\b(syukurlah|untung|makasih|akhirnya|asik|asyik)\b/i.test(scene.text)) return "happy";
+      if (/\b(serius nih|masa sih|hah|astaga|ya ampun)\b/i.test(scene.text)) return "amazed";
+      if (/\b(awas|hati-hati|tunggu dulu|tersesat|nyasar)\b/i.test(scene.text)) return "serious";
+    }
     return rules.find(([pattern]) => pattern.test(scene.text.trim()))?.[1] || scene.suggested || "neutral";
   }
   function words(n) {
@@ -142,7 +160,7 @@ const BrekayDelivery = (() => {
       map = job.voiceMap ?? defaults;
     const speakers = [...new Set(scenes.flatMap((scene) => (scene.turns || []).map((t) => t.speaker)))];
     const ensemble = [...new Set([lead, ...speakers, ...actors])];
-    for (const scene of scenes) {
+    for (const [i, scene] of scenes.entries()) {
       if (!scene.turns?.length) continue;
       const here = scene.turns.map((t) => t.speaker);
       const n = Math.min(5, Math.max(2, scene.castCount ?? scene.people ?? 2));
@@ -153,16 +171,38 @@ const BrekayDelivery = (() => {
         turn.voice = map[actors.indexOf(turn.speaker)];
         turn.tone = (j ? scene.replyTone : scene.tone) || "auto";
         turn.emotion = emotion(turn, job.tone);
-        // Estimated cue points for the lightweight editor. Audio supplies exact times at export.
-        turn.startMs = j ? 2520 : 240;
-        turn.voiceMs = scene.turns.length === 2 ? 1950 : 4100;
       });
+      // Estimate spoken length in the editor. The export replaces this with measured PCM lengths.
+      const estimates = scene.turns.map((turn) =>
+        Math.min(
+          4600,
+          Math.max(510, Math.round((speakable(turn.text).length * 54 + 205) / cues[turn.emotion][1])),
+        ),
+      );
+      const scale = Math.min(1, 4420 / estimates.reduce((a, b) => a + b, 0));
+      setTiming(
+        scene,
+        estimates.map((v) => Math.floor(v * scale)),
+        job.tight !== false,
+        i === scenes.length - 1,
+      );
       scene.text = scene.turns.map((t) => t.text).join(" ");
       scene.emotion = scene.turns[0].emotion;
     }
     return scenes;
   }
-  function times(lengths) {
+  // At 24 fps every frame is exactly 2,000 samples at 48 kHz.
+  const fps = 24,
+    maxFrames = 5 * fps;
+  function pause(turns) {
+    const [a, b] = turns;
+    if (!b) return 0;
+    if (["sad", "calm"].includes(a.emotion) || b.emotion === "sad") return 205;
+    if (["excited", "amazed"].includes(b.emotion)) return 95;
+    if (a.text.endsWith("?")) return 125;
+    return b.emotion === "calm" ? 170 : 145;
+  }
+  function times(lengths, turns) {
     if (lengths.length < 1 || lengths.length > 2) throw Error("length");
     const used = lengths.reduce((a, b) => a + b, 0);
     if (
@@ -170,15 +210,41 @@ const BrekayDelivery = (() => {
       used > (lengths.length === 1 ? 4600 : 4440)
     )
       throw Error("length");
-    let start = 240;
-    const gap = Math.max(150, Math.min(360, Math.round((4600 - used) * 0.5)));
+    let start = turns ? 140 : 240;
+    const gap = turns ? pause(turns) : Math.max(150, Math.min(360, Math.round((4600 - used) * 0.5)));
     return lengths.map((voiceMs) => {
       const startMs = start;
       start += voiceMs + gap;
       return { startMs, voiceMs };
     });
   }
+  function setTiming(scene, lengths, tight = true, last = false) {
+    const schedule = times(lengths, scene.turns);
+    if (schedule.length !== scene.turns.length) throw Error("length");
+    scene.turns.forEach((turn, index) => Object.assign(turn, schedule[index]));
+    const final = scene.turns.at(-1);
+    const tail = last ? 420 : final.emotion === "sad" ? 225 : final.emotion === "excited" ? 95 : 135;
+    scene.frames = tight
+      ? Math.min(maxFrames, Math.ceil(((final.startMs + final.voiceMs + tail) * fps) / 1000))
+      : maxFrames;
+  }
+  function duration(scenes) {
+    return scenes.reduce((total, s) => total + (s.frames || maxFrames), 0);
+  }
+  function atFrame(scenes, frame) {
+    let i = 0;
+    while (i < scenes.length - 1 && frame >= (scenes[i].frames || maxFrames)) {
+      frame -= scenes[i].frames || maxFrames;
+      i++;
+    }
+    return { i, t: frame / fps };
+  }
   return {
+    fps,
+    maxFrames,
+    setTiming,
+    duration,
+    atFrame,
     voices,
     cues,
     emotion,

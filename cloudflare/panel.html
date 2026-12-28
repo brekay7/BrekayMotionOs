@@ -51,10 +51,17 @@
             </div>
           </fieldset>
           <fieldset>
-            <legend>Durasi</legend>
+            <legend id="duration-heading">Durasi</legend>
             <div class="choices">
               <label><input type="radio" name="seconds" value="15" checked />15 detik</label>
               <label><input type="radio" name="seconds" value="30" />30 detik</label>
+              <label><input type="radio" name="seconds" value="60" />1 menit</label>
+              <label><input type="radio" name="seconds" value="90" />1½ menit</label>
+              <label><input type="radio" name="seconds" value="120" />2 menit</label>
+            </div>
+            <div id="pacing">
+              <label><input type="checkbox" id="tight" checked />Rapatkan jeda dialog</label>
+              <p class="note" id="pace-info"></p>
             </div>
           </fieldset>
           <fieldset>
@@ -92,7 +99,7 @@
             <textarea
               id="script"
               rows="5"
-              maxlength="580"
+              maxlength="2304"
               placeholder="Kosongkan agar AI menulis naskah."
             ></textarea>
             <div id="dialog-tools">
