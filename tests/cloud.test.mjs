@@ -447,3 +447,26 @@ test("dialogue tolerates table formatting and missing shots but respects AI quot
   );
   assert.equal(calls, 1);
 });
+
+test("a short script can recover from invalid AI direction tags on the free model", async () => {
+  const job = parseClip({ ...input, voice: "cast", lead: 1 });
+  let calls = 0;
+  const ai = {
+    run: async (model, request) => {
+      if (++calls === 1) return { response: "bad|directions" };
+      assert.match(request.messages[0].content, /Nara: Kamu dengar/);
+      return {
+        response:
+          "1. Nara: Aku takut! | Arga: Tenang, Nara.\n2. Damar: Kalian di mana? | Nara: Di sini!\n3. Nara: Kita berhasil! | Damar: Ayo, pulang.",
+      };
+    },
+  };
+  const result = await writeScenes(ai, job);
+  assert.equal(calls, 2);
+  assert.deepEqual(
+    result[0].turns.map((t) => t.emotion),
+    ["serious", "calm"],
+  );
+  assert.equal(result[1].turns[0].voice, "M2");
+  assert.equal(result[2].turns[0].emotion, "excited");
+});

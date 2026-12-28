@@ -126,6 +126,52 @@ Contoh ritme dan format untuk topik lain
 forest|${lead}|serious|Kita tersesat?|${other}|calm|Tunggu, aku dengar ombak.
 sea|${other}|excited|Itu pantainya!|${lead}|happy|Syukurlah, kita sampai.`;
 }
+// A simpler second pass uses exactly the same syntax as the script editor.
+// Backgrounds and emotional cues can still be inferred from the spoken words.
+function scriptPrompt(job, count) {
+  const lead = BrekayDelivery.actors[job.lead ?? 0];
+  const others = BrekayDelivery.actors.filter((name) => name !== lead);
+  const friend =
+    others.find((name) => new RegExp("\\b" + name + "\\b", "i").test(job.topic)) ??
+    (lead === "Nara" ? "Arga" : "Nara");
+  return `Tulis percakapan pendek dalam bahasa Indonesia tentang topik pengguna. Pakai kalimat lisan yang wajar dan ekspresif. Tokoh utama ${lead}. Pilihan tokoh lain hanya ${others.join(", ")}. Libatkan tokoh yang diminta.
+Tulis persis ${count} baris tanpa judul, nomor, narasi, keterangan, atau tanda kutip. Tiap baris berisi dua ucapan pendek dengan pemisah |. Tiap ucapan maksimal empat kata. Akhiri cerita dengan jelas.
+Format satu baris
+${lead}: Kamu dengar itu? | ${friend}: Iya, suara ombak!`;
+}
+function scriptDialogue(answer, job, count) {
+  const rows = answer
+    .split("\n")
+    .map((row) =>
+      row
+        .replace(/[*#`]/g, "")
+        .trim()
+        .replace(/^\d+[.)]\s*/, ""),
+    )
+    .filter(Boolean);
+  const lines = rows.some((row) => row.includes("|"))
+    ? rows.filter((row) => row.includes("|"))
+    : rows.filter((row) => row.includes(":"));
+  const pairs =
+    lines.length === count * 2
+      ? Array.from({ length: count }, (_, i) => lines.slice(i * 2, i * 2 + 2).join(" | "))
+      : lines;
+  if (pairs.length !== count) return null;
+  const scenes = [];
+  for (const [i, line] of pairs.entries()) {
+    const turns = BrekayDelivery.parseLine(line, i, job.lead);
+    if (turns?.length !== 2 || turns.some((t) => /[<>:]/.test(t.text) || t.text.length > 40)) return null;
+    scenes.push({ turns, text: turns.map((t) => t.text).join(" ") });
+  }
+  return directDialogue(scenes, job, count);
+}
+function directDialogue(scenes, job, count) {
+  if (scenes.length !== count || scenes.some((s) => s.text.length > 66 || s.text.split(/\s+/).length > 12))
+    return null;
+  if (!scenes.some((s) => s.turns.some((t) => t.speaker === BrekayDelivery.actors[job.lead ?? 0])))
+    return null;
+  return BrekayDelivery.direct(scenes, job);
+}
 function aiDialogue(rows, job, count) {
   const scenes = [];
   for (const row of rows) {
@@ -163,13 +209,9 @@ function aiDialogue(rows, job, count) {
       turns.push(turn);
     }
     const scene = sceneFor(turns.map((t) => t.text).join(" "), shot);
-    if (scene.text.length > 64 || scene.text.split(/\s+/).length > 12) return null;
     scenes.push({ ...scene, turns });
   }
-  if (scenes.length !== count) return null;
-  if (!scenes.some((s) => s.turns.some((t) => t.speaker === BrekayDelivery.actors[job.lead ?? 0])))
-    return null;
-  return BrekayDelivery.direct(scenes, job);
+  return directDialogue(scenes, job, count);
 }
 export async function writeScenes(ai, job) {
   const count = job.seconds / 5;
@@ -180,16 +222,16 @@ export async function writeScenes(ai, job) {
 undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const dialogue = job.voice === "cast";
-    const fast = dialogue ? attempt === 0 : attempt === 1;
+    const fast = dialogue || attempt === 1;
     let output;
     try {
       output = await ai.run(fast ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/openai/gpt-oss-120b", {
         messages: [
-          { role: "system", content: prompt },
+          { role: "system", content: dialogue && attempt ? scriptPrompt(job, count) : prompt },
           { role: "user", content: job.topic + "\nJumlah baris yang wajib ditulis: " + count },
         ],
         temperature: 0.4,
-        max_tokens: fast ? 450 : dialogue ? 2400 : 1800,
+        max_tokens: fast ? 450 : 1800,
       });
     } catch (e) {
       if (!dialogue || attempt || /limit|429|exceeded|quota/i.test(e.message)) throw e;
@@ -199,7 +241,7 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
     if (typeof answer !== "string") continue;
     const rows = answer.split("\n").filter((row) => row.includes("|"));
     if (dialogue) {
-      const result = aiDialogue(rows, job, count);
+      const result = aiDialogue(rows, job, count) || scriptDialogue(answer, job, count);
       if (result) return result;
       continue;
     }
