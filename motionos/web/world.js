@@ -113,6 +113,7 @@ globalThis.BrekayWorld = (() => {
     const seq = sequences[key] || [key];
     const seed = [...topic].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 10007, 0);
     const previous = [];
+    let elapsedFrames = 0;
     return scenes.map((s, i) => {
       const direct = classify(s.text);
       let shot = direct || (shots.includes(s.shot) ? s.shot : seq[i % seq.length]);
@@ -152,7 +153,9 @@ globalThis.BrekayWorld = (() => {
       if (shots.includes(s.override)) shot = s.override;
       previous.push(shot);
       const change = /turun|menurun|jatuh|berkurang|merosot|tenggelam/i.test(s.text) ? -1 : 1;
-      return { ...s, shot, topic, seed, key, change };
+      const startFrame = elapsedFrames;
+      elapsedFrames += s.frames || 120;
+      return { ...s, shot, topic, seed, key, change, startFrame };
     });
   }
   function draw(c, style, scenes, i, t, mode = "full", cast = null) {
@@ -166,7 +169,7 @@ globalThis.BrekayWorld = (() => {
       white = "#fffaf0";
     const duration = scene.frames ? scene.frames / 24 : 5;
     const u = t / duration,
-      T = 5 * i + t,
+      T = (scene.startFrame ?? 120 * i) / 24 + t,
       n = scenes.length,
       progress = (i + u) / n;
     const isSky = [
@@ -1387,7 +1390,10 @@ globalThis.BrekayWorld = (() => {
     const wipe = turn ? 0.105 : 0.34;
     const edge =
       i && t < wipe ? 1 - t / wipe : i < n - 1 && t > duration - wipe ? 1 - (duration - t) / wipe : 0;
-    if (edge > 0 && transition !== "cut") {
+    // A new line in the same conversation should not flash a full-screen wipe.
+    const neighbor = scenes[t < wipe ? i - 1 : i + 1];
+    const continuous = turn && neighbor?.turns?.length && neighbor.shot === shot;
+    if (edge > 0 && !continuous && transition !== "cut") {
       const f = smooth(edge);
       if (transition === "iris" || transition === "bounce") circle(360, Y, 925 * f, accent);
       else if (transition === "split") {

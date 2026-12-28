@@ -228,6 +228,59 @@ const BrekayDelivery = (() => {
       ? Math.min(maxFrames, Math.ceil(((final.startMs + final.voiceMs + tail) * fps) / 1000))
       : maxFrames;
   }
+  // Allocate whole video frames, keeping every measured voice sample intact.
+  // A cut is the tail of this scene plus the 115 ms lead-in to the next one.
+  const leadMs = 115;
+  function bounds(scenes) {
+    const rows = scenes.map(({ turns }, i) => {
+      const last = i === scenes.length - 1;
+      const pair = turns.length === 2;
+      const spoken = turns.reduce((total, t) => total + t.voiceMs, 0);
+      const base = leadMs + spoken;
+      const minTail = last ? 240 : 70,
+        maxTail = last ? 600 : 245;
+      const minGap = pair ? 85 : 0,
+        maxGap = pair ? 245 : 0;
+      const naturalTail = last ? 400 : turns.at(-1).emotion === "sad" ? 205 : 135;
+      const low = Math.ceil(((base + minGap + minTail) * fps) / 1000);
+      const high = Math.floor(((base + maxGap + maxTail) * fps) / 1000);
+      const ideal = Math.round(((base + pause(turns) + naturalTail) * fps) / 1000);
+      return { low, high, ideal, minTail, maxTail, minGap, maxGap, base };
+    });
+    const sum = (k) => rows.reduce((total, row) => total + row[k], 0);
+    return { rows, low: sum("low"), ideal: sum("ideal"), high: sum("high") };
+  }
+  function fitTimeline(scenes, seconds) {
+    const target = seconds * fps;
+    const { rows, low, high, ideal } = bounds(scenes);
+    if (!rows.length || target < low || target > high) return false;
+    const edge = target < ideal ? "low" : "high";
+    const available = (target < ideal ? low : high) - ideal;
+    // Carry fractional frames across cuts instead of padding the last shot.
+    let accumulated = 0,
+      assigned = 0;
+    for (const [i, row] of rows.entries()) {
+      const scene = scenes[i];
+      accumulated += row[edge] - row.ideal;
+      const cumulative = available ? Math.round((accumulated * (target - ideal)) / available) : 0;
+      scene.frames = row.ideal + cumulative - assigned;
+      assigned = cumulative;
+      const free = (scene.frames * 1000) / fps - row.base;
+      const min = Math.max(row.minGap, Math.ceil(free - row.maxTail - 1e-6));
+      const max = Math.min(row.maxGap, Math.floor(free - row.minTail + 1e-6));
+      const desired = pause(scene.turns) + Math.round(((scene.frames - row.ideal) * 500) / fps);
+      const gap = Math.max(min, Math.min(max, desired));
+      let start = leadMs;
+      for (const turn of scene.turns) {
+        turn.startMs = start;
+        start += turn.voiceMs + gap;
+      }
+    }
+    return true;
+  }
+  function lineLimit(seconds) {
+    return Math.ceil(seconds / 2) + 4;
+  }
   function duration(scenes) {
     return scenes.reduce((total, s) => total + (s.frames || maxFrames), 0);
   }
@@ -242,6 +295,9 @@ const BrekayDelivery = (() => {
   return {
     fps,
     maxFrames,
+    bounds,
+    fitTimeline,
+    lineLimit,
     setTiming,
     duration,
     atFrame,

@@ -60,7 +60,12 @@
               <label><input type="radio" name="seconds" value="120" />2 menit</label>
             </div>
             <div id="pacing">
-              <label><input type="checkbox" id="tight" checked />Rapatkan jeda dialog</label>
+              <label for="pace">Ritme dialog</label>
+              <select id="pace" aria-describedby="pace-info">
+                <option value="fill">Durasi penuh · Dialog otomatis</option>
+                <option value="tight">Ikuti panjang naskah</option>
+                <option value="fixed">5 detik per adegan</option>
+              </select>
               <p class="note" id="pace-info"></p>
             </div>
           </fieldset>
@@ -99,7 +104,7 @@
             <textarea
               id="script"
               rows="5"
-              maxlength="2304"
+              maxlength="6144"
               placeholder="Kosongkan agar AI menulis naskah."
             ></textarea>
             <div id="dialog-tools">

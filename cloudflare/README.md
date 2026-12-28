@@ -18,7 +18,11 @@ Video baru di panel memakai **Mode suara → Dialog karakter**. Tulis topik dan 
 
 ### Durasi dan jeda
 
-**Rapatkan jeda dialog** aktif sejak awal. Pilihan durasi menjadi batas maksimum. Setiap adegan berakhir setelah ucapan terakhir dan reaksi singkat. Balasan antartokoh diberi jeda 95–205 milidetik sesuai emosi, di luar jeda yang dihasilkan suara itu sendiri. Durasi hasil bisa lebih pendek dari pilihan awal. Matikan opsi ini untuk video berdurasi tepat, misalnya dua menit. Setiap adegan lalu mendapat lima detik penuh. Ucapan yang sangat singkat bisa menyisakan jeda lebih panjang pada akhir adegan.
+**Durasi penuh · Dialog otomatis** adalah ritme bawaan untuk dialog karakter. Untuk video dua menit, pilih **2 menit**, isi topik dan kosongkan naskah. AI merancang alur, mengukur waktu bicara setiap tokoh dan melanjutkan cerita sampai pas 2.880 frame pada 24 fps. Jumlah adegan dan giliran bicara mengikuti hasil sintesis suara. Jeda yang dijadwalkan berkisar 85–245 milidetik dalam satu adegan dan 185–360 milidetik saat berganti adegan. Jeda alami di dalam ucapan bisa berbeda.
+
+Naskah manual bisa menjadi dasar cerita. Gunakan satu baris per adegan, hingga 64 baris untuk dua menit. AI menjaga urutan baris asli dan bisa menyisipkan percakapan sebelum penutup. Jika ucapan melebihi durasi, ringkas naskah lewat **Edit**. Bila waktu yang tersisa terlalu sempit untuk sebuah percakapan, AI bisa menambahkan satu reaksi singkat. Periksa hasilnya sebelum menerbitkan.
+
+Dua ritme lain memakai jumlah baris tetap seperti pada tabel. **Ikuti panjang naskah** mengakhiri video setelah dialog selesai sehingga hasil bisa lebih pendek. **5 detik per adegan** mempertahankan durasi pilihan dengan lima detik untuk setiap baris. Kalimat singkat bisa menyisakan jeda panjang. Kedua pilihan mempertahankan naskah manual tanpa menambah dialog.
 
 | Durasi pilihan | Baris naskah | Maksimal giliran bicara |
 | --- | ---: | ---: |
@@ -36,7 +40,7 @@ Damar: Hei, kalian! Lewat sini! | Nara: Eh, itu suara Damar!
 Damar: Kok lama banget? | Arga: Kita tadi keliling dulu.
 ```
 
-AI menulis cerita panjang per enam adegan dan membawa empat adegan sebelumnya sebagai konteks. Saat mengekspor, Cloudflare memproses video tiap sepuluh detik dalam satu sesi. Persentase kemajuan muncul di hasil render. Video panjang dengan banyak dialog bisa menghabiskan sebagian besar kuota gratis harian.
+AI menulis hingga enam adegan sekaligus dan memakai hingga empat adegan sebelumnya sebagai konteks. Saat mengekspor, Cloudflare memproses video tiap sepuluh detik dalam satu sesi. Persentase kemajuan muncul di hasil render. Video panjang dengan banyak dialog bisa menghabiskan sebagian besar kuota gratis harian.
 
 Nama pembicara tampil bersama takarir. Hanya ucapannya yang dibacakan. Atur emosi pembicara dan penjawab lewat menu bernama masing-masing. Gerak alis, mata, kepala dan tangan mengikuti emosi dan tekanan suara. Pendengar melirik pembicara, mengangguk atau menunjukkan reaksi terkejut. Pratinjau memperkirakan waktu bicara. Di MP4, pergantian pembicara dan takarir mengikuti waktu audio setiap ucapan, sementara bukaan mulut mengikuti amplitudo suara. Pratinjau dan video baru tidak menampilkan nomor adegan di bagian atas.
 

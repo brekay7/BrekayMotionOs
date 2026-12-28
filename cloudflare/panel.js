@@ -3,6 +3,7 @@ const form = $("#create");
 const statusText = {
   queued: "Masuk antrean",
   story: "Menulis naskah AI",
+  extending: "Melanjutkan cerita sesuai durasi",
   loadingVoice: "Menyiapkan suara Indonesia",
   voice: "Membuat narasi",
   render: "Merender adegan",
@@ -62,8 +63,14 @@ const narrator = $("#narrator"),
   listen = $("#listen-voice");
 const { voices, cues, emotion } = BrekayDelivery;
 const isDialogue = () => narrator.value === "cast";
-const tight = $("#tight");
-tight.onchange = () => showScene();
+const pace = $("#pace");
+const fills = () => isDialogue() && pace.value === "fill";
+const targetSeconds = () => Number(form.elements.seconds.value);
+const editorRows = () =>
+  fills()
+    ? Math.min(BrekayDelivery.lineLimit(targetSeconds()), $("#script").value.trim().split("\n").length)
+    : targetSeconds() / 5;
+pace.onchange = () => showScene();
 let voiceMap = [...BrekayDelivery.defaults];
 narrator.add(new Option("Dialog karakter", "cast"));
 for (const [id, name] of Object.entries(voices))
@@ -186,7 +193,7 @@ function seek(i, reply = false) {
   paint(hold);
 }
 function directions(saved) {
-  const count = $("#script").value.trim() ? Number(form.elements.seconds.value) / 5 : 0;
+  const count = $("#script").value.trim() ? editorRows() : 0;
   const group = $("#directions");
   if (!saved && count === group.children.length) return;
   const current = directionValues();
@@ -308,16 +315,20 @@ function showScene() {
       : [topic];
   const dialog = isDialogue();
   $("#pacing").hidden = !dialog;
-  $("#duration-heading").textContent = dialog && tight.checked ? "Durasi maksimal" : "Durasi";
-  $("#pace-info").textContent = tight.checked
-    ? "Durasi video mengikuti percakapan."
-    : "Setiap adegan tetap 5 detik.";
+  $("#duration-heading").textContent = dialog && pace.value === "tight" ? "Durasi maksimal" : "Durasi";
+  $("#pace-info").textContent = fills()
+    ? "AI menyesuaikan jumlah percakapan agar video tepat " +
+      targetSeconds() +
+      " detik dengan jeda pendek. Naskah sendiri bisa ditambah sebelum penutup."
+    : pace.value === "tight"
+      ? "Durasi mengikuti ucapan tanpa tambahan dialog."
+      : "Setiap adegan tetap 5 detik. Ucapan singkat bisa menyisakan jeda panjang.";
   $("#example").hidden = lines.length > 0;
   if (dialog && isDemo)
     rows.splice(0, rows.length, ...example().slice(0, Number(form.elements.seconds.value) / 5));
   directions();
   const settings = directionValues();
-  const count = lines.length ? Number(form.elements.seconds.value) / 5 : rows.length;
+  const count = lines.length ? editorRows() : rows.length;
   const entries = Array.from({ length: count }, (_, i) => ({
     text: rows[i] || "",
     override: settings[i]?.shot,
@@ -337,7 +348,7 @@ function showScene() {
         if (prev?.speaker === turn.speaker && prev.text === turn.text) turn.suggested = prev.suggested;
       });
     });
-    BrekayDelivery.direct(entries, { lead, voiceMap, tone: tone.value, tight: tight.checked });
+    BrekayDelivery.direct(entries, { lead, voiceMap, tone: tone.value, tight: pace.value !== "fixed" });
     // Reuse measured timings when editing a rendered scene with unchanged audio.
     entries.forEach((entry, i) => {
       const original = editedScenes[i]?.turns;
@@ -347,12 +358,15 @@ function showScene() {
           ["speaker", "voice", "text", "emotion"].every((key) => entry.turns[j][key] === t[key]),
         )
       ) {
-        BrekayDelivery.setTiming(
-          entry,
-          original.map((t) => t.voiceMs),
-          tight.checked,
-          i === entries.length - 1,
-        );
+        const lengths = original.map((t) => t.voiceMs);
+        if (fills()) {
+          entry.frames = editedScenes[i].frames;
+          entry.turns.forEach((turn, j) =>
+            Object.assign(turn, { voiceMs: lengths[j], startMs: original[j].startMs }),
+          );
+        } else if (lengths.reduce((a, b) => a + b, 0) <= 4440) {
+          BrekayDelivery.setTiming(entry, lengths, pace.value === "tight", i === entries.length - 1);
+        }
       }
     });
   }
@@ -483,14 +497,18 @@ requestAnimationFrame(animate);
 let timer,
   running = false;
 function hint() {
-  $("#hint").textContent = isDialogue()
-    ? "Isi " +
-      Number(form.elements.seconds.value) / 5 +
-      " baris. Tiap baris memuat satu atau dua ucapan. Usahakan 3–5 kata per giliran."
-    : "Isi " +
-      Number(form.elements.seconds.value) / 5 +
-      " baris, maksimal 95 karakter per baris." +
-      (narrator.value !== "off" ? " Disarankan 8–11 kata pendek per baris." : "");
+  $("#hint").textContent = fills()
+    ? "Kosongkan untuk cerita otomatis atau tulis hingga " +
+      BrekayDelivery.lineLimit(targetSeconds()) +
+      " baris. Satu atau dua ucapan pendek per baris. AI mempertahankan urutan naskahmu."
+    : isDialogue()
+      ? "Isi " +
+        Number(form.elements.seconds.value) / 5 +
+        " baris. Tiap baris memuat satu atau dua ucapan. Usahakan 3–5 kata per giliran."
+      : "Isi " +
+        Number(form.elements.seconds.value) / 5 +
+        " baris, maksimal 95 karakter per baris." +
+        (narrator.value !== "off" ? " Disarankan 8–11 kata pendek per baris." : "");
 }
 form.onchange = hint;
 hint();
@@ -528,7 +546,9 @@ function card(job) {
       : job.seconds) +
     " detik · " +
     (job.voice === "cast"
-      ? "Dialog karakter"
+      ? job.fill && job.status === "done"
+        ? job.scenes.reduce((n, s) => n + s.turns.length, 0) + " giliran bicara"
+        : "Dialog karakter"
       : voices[job.voice]
         ? "VO " + voices[job.voice]
         : "Tanpa narasi");
@@ -536,7 +556,11 @@ function card(job) {
     job.error ||
     statusText[job.status] +
       (job.renderPercent ? " " + job.renderPercent + "%" : "") +
-      (job.status === "voice" ? " " + job.voiceScene + "/" + job.scenes.length : "");
+      (job.status === "voice"
+        ? job.fill
+          ? " · Dialog " + job.voiceScene
+          : " " + job.voiceScene + "/" + job.scenes.length
+        : "");
   if (job.status === "done") {
     const url = "/api/cloud/" + job.id + ".mp4";
     get("video").src = url + "#t=1";
@@ -549,7 +573,7 @@ function card(job) {
 
     form.elements.seconds.value = String(job.seconds);
     narrator.value = job.voice || "off";
-    tight.checked = job.tight !== false;
+    pace.value = job.fill ? "fill" : job.tight === false ? "fixed" : "tight";
     voiceMap = [...(job.voiceMap || BrekayDelivery.defaults)];
     voiceRows();
     tone.value = job.tone || "auto";
@@ -624,7 +648,8 @@ form.onsubmit = async (event) => {
   };
   if (isDialogue()) {
     data.voiceMap = voiceMap;
-    data.tight = tight.checked;
+    data.fill = fills();
+    data.tight = pace.value !== "fixed";
   }
   if (!data.topic) return report("Isi topik video.");
   if ($("#script").value.trim()) {
@@ -649,7 +674,12 @@ form.onsubmit = async (event) => {
         });
       }
     } else data.directions.forEach((d, i) => (d.suggested = suggestion(i, data.script[i])));
-    if (data.script.length !== data.seconds / 5 || data.script.some((line) => !line || line.length > 95)) {
+    if (
+      (data.fill
+        ? data.script.length > BrekayDelivery.lineLimit(data.seconds)
+        : data.script.length !== data.seconds / 5) ||
+      data.script.some((line) => !line || line.length > 95)
+    ) {
       $("#custom").open = true;
       return report($("#hint").textContent + " Maksimal 95 karakter per baris.");
     }

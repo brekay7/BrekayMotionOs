@@ -98,6 +98,7 @@ globalThis.BrekayCast = (() => {
         players: s.players,
         turns: s.turns,
         frames: s.frames,
+        startFrame: s.startFrame,
         action,
         shot: s.shot,
         order: [...featured, ...order.filter((name) => !featured.includes(name))],
@@ -211,7 +212,7 @@ globalThis.BrekayCast = (() => {
     const begin = turn || plan[i - 1]?.amount > j ? 1 : ease((t - 0.06 * j) / 0.78);
     const leaving = !turn && i + 1 < plan.length && plan[i + 1].amount <= j ? ease((t - 4.15) / 0.85) : 0;
     const walking = action === "walk";
-    const beat = (5 * i + t) * (walking ? 6.5 : 8.5) + j * 1.77;
+    const beat = ((scene.startFrame ?? 120 * i) / 24 + t) * (walking ? 6.5 : 8.5) + j * 1.77;
     const gait = (walking ? 0.88 : 1 - begin + leaving) * moving;
     const gesture = turn
       ? action === "rain"

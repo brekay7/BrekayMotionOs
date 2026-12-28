@@ -166,14 +166,14 @@ const BrekaySpeech = (() => {
   async function prepare(voice) {
     model = await load(voice);
   }
-  async function dialogue(turns) {
+  async function dialogue(turns, flexible = false) {
     const voices = [];
     const weights = turns.map((t) => Math.max(9, t.text.length) ** 0.72);
     const total = weights.reduce((a, b) => a + b, 0);
     for (const [i, { text, emotion, voice, speaker }] of turns.entries()) {
       // Allow each synthesis its own leading and trailing silence, then trim
       // that silence before aligning the reply. Never truncate a spoken word.
-      const budget = turns.length === 1 ? 4.64 : 0.69 + (4.12 * weights[i]) / total;
+      const budget = turns.length === 1 ? 4.64 : (flexible ? 0.88 : 0.69) + (4.12 * weights[i]) / total;
       // A quick answer picks up the previous speaker's momentum. Reassurance takes a breath.
       const pace =
         speaker && i
@@ -191,12 +191,18 @@ const BrekaySpeech = (() => {
       );
       voices.push(perform(x, emotion, speaker));
     }
-    const timing = BrekayDelivery.times(
-      voices.map((y) => Math.ceil(y.length / 48)),
-      turns[0].speaker ? turns : undefined,
-    );
+    const lengths = voices.map((y) => Math.ceil(y.length / 48));
+    const timing = flexible
+      ? lengths.map((voiceMs) => ({ voiceMs }))
+      : BrekayDelivery.times(lengths, turns[0].speaker ? turns : undefined);
     lines.push(voices);
     return timing;
+  }
+  function arrange(order) {
+    if (new Set(order).size !== order.length || order.some((i) => !lines[i])) return false;
+    const selected = order.map((i) => lines[i]);
+    lines.splice(0, lines.length, ...selected);
+    return true;
   }
   function mix(foley, plan) {
     const frameSamples = outputRate / BrekayDelivery.fps;
@@ -217,10 +223,14 @@ const BrekaySpeech = (() => {
       const start = (turns?.[0].startMs ?? 240) * 48;
       const end = turns ? (turns.at(-1).startMs + turns.at(-1).voiceMs) * 48 : start + voices[0].length;
       const fade = Math.min(length / 3, 6000);
+      // Keep the sweep subtle when people keep talking in the same location.
+      const sameLocation = (other) => turns && other?.turns && plan[i].shot === other.shot;
+      const enter = sameLocation(plan[i - 1]) ? 0.24 : 1;
+      const leave = sameLocation(plan[i + 1]) ? 0.24 : 1;
       for (let j = 0; j < length; j++) {
         const k = (i % 6) * slot + j + 1024;
         const w = Math.max(0, Math.min(1, (j - length / 2) / fade + 0.5));
-        const fx = (foley[k] || 0) * (1 - w) + (foley[k + slot - length] || 0) * w;
+        const fx = (foley[k] || 0) * (1 - w) * enter + (foley[k + slot - length] || 0) * w * leave;
         const duck = Math.max(0, Math.min(1, (j - start + 4800) / 4800, (end + 10080 - j) / 10080));
         const sample = voice[j] + fx * (turns?.length ? 0.36 - 0.22 * duck : 0.6 - 0.42 * duck);
         pcm[offset + j] = Math.max(-0.98, Math.min(0.98, sample));
@@ -299,5 +309,5 @@ const BrekaySpeech = (() => {
     const audio = await new OfflineAudioContext(1, outputRate, outputRate).decodeAudioData(sound.buffer);
     await encode(mix(audio.getChannelData(0), plan), mux, source);
   }
-  return { prepare, dialogue, finish };
+  return { prepare, dialogue, arrange, finish };
 })();

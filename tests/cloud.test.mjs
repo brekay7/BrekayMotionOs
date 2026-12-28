@@ -5,7 +5,15 @@ import "../motionos/web/looks.js";
 import "../motionos/web/world.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byteRange, parseClip, cloudRequest, runCloud, writeScenes } from "../.qa/cloudflare/cloud.mjs";
+import {
+  byteRange,
+  parseClip,
+  cloudRequest,
+  runCloud,
+  writeScenes,
+  fillStory,
+  storyWriter,
+} from "../.qa/cloudflare/cloud.mjs";
 
 const input = { topic: "  Mengapa ada awan?  ", style: "print", seconds: 15 };
 test("accept only supported cloud settings, without provider data", () => {
@@ -601,4 +609,198 @@ test("casual AI dialogue keeps the setting and respects formal and manual script
     BrekayWorld.plan("Pelangi", short.scenes).map((scene) => scene.shot),
     ["rainbow", "rainbow", "rainbow"],
   );
+});
+
+test("full dialogue defaults to adaptive length and legacy pacing stays available", () => {
+  const clip = { ...input, voice: "cast", seconds: 120 };
+  assert.equal(parseClip(clip).fill, true);
+  for (const tight of [false, true]) assert.equal(parseClip({ ...clip, tight }).fill, false);
+  assert.equal(parseClip({ ...clip, fill: "true" }), null);
+  assert.equal(parseClip({ ...clip, script: [] }), null);
+  const script = Array(64).fill("Nara: Dengar! | Arga: Apa?");
+  assert.equal(parseClip({ ...clip, script }).scenes.length, 64);
+  assert.equal(parseClip({ ...clip, script: [...script, script[0]] }), null);
+  assert.equal(parseClip({ ...clip, script, tight: true }), null);
+});
+
+function draft(job, n) {
+  return delivery.direct(
+    Array.from({ length: n }, () => ({
+      turns: delivery.parseLine("Nara: Kamu di mana? | Arga: Di sini!", 0),
+    })),
+    job,
+  );
+}
+
+function checkPacing(job, scenes) {
+  assert.equal(delivery.duration(scenes), job.seconds * 24);
+  let cursor = 0,
+    last = 0;
+  for (const scene of scenes) {
+    assert.ok(Number.isInteger(scene.frames));
+    for (const [j, t] of scene.turns.entries()) {
+      const gap = cursor + t.startMs - last;
+      assert.ok(gap >= (j || !last ? 85 : 185) - 1e-6 && gap <= (j ? 245 : 360) + 1e-6, String(gap));
+      last = cursor + t.startMs + t.voiceMs;
+    }
+    cursor += (scene.frames * 1000) / 24;
+    assert.ok(last < cursor);
+  }
+  assert.ok(cursor - last <= 600.001 && cursor - last >= 239.999);
+}
+
+test("the same two minutes fit more exchanges with faster voices and keep short pauses", async () => {
+  const job = parseClip({ ...input, seconds: 120, voice: "cast" });
+  const sizes = [];
+  for (const times of [
+    [950, 1200],
+    [1610, 1950],
+  ]) {
+    const scenes = draft(job, 6);
+    const recorded = [];
+    const ending = [];
+    const order = await fillStory(
+      job,
+      scenes,
+      false,
+      async (n, context, previous, stage) => {
+        assert.ok(context.includes(delivery.scriptLine(previous.at(-1))));
+        assert.ok(n > 0 && n <= 6);
+        const more = draft(job, n);
+        if (stage.ending) ending.push(more.at(-1));
+        return more;
+      },
+      async (s, i) => {
+        assert.equal(i, recorded.length);
+        recorded.push(s);
+        return times;
+      },
+    );
+    checkPacing(job, scenes);
+    assert.equal(ending.length, 1);
+    assert.equal(scenes.at(-1), ending[0]);
+    assert.equal(order.length, scenes.length);
+    for (const [i, s] of scenes.entries()) {
+      assert.equal(recorded[order[i]], s);
+      assert.deepEqual(
+        s.turns.map((t) => t.voiceMs),
+        times,
+      );
+    }
+    sizes.push(scenes.length);
+  }
+  assert.ok(sizes[0] > sizes[1] && sizes[1] > 24);
+});
+
+test("manual lines survive inserted dialogue, including the original ending and voice order", async () => {
+  const script = [
+    "Nara: Lho, itu apa? | Arga: Sini, lihat!",
+    "Arga: Di balik awan? | Nara: Iya!",
+    "Nara: Eh, pelangi! | Arga: Cantik sekali!",
+  ];
+  const job = parseClip({ ...input, seconds: 120, voice: "cast", script });
+  const original = job.scenes.slice();
+  const order = await fillStory(
+    job,
+    job.scenes,
+    true,
+    async (n, context, previous, stage) => {
+      assert.ok(stage.bridge);
+      assert.ok(context.includes(script.at(-1)));
+      return draft(job, n);
+    },
+    async () => [1320, 1030],
+  );
+  checkPacing(job, job.scenes);
+  assert.deepEqual(job.scenes.filter((s) => original.includes(s)).map(delivery.scriptLine), script);
+  assert.equal(order.at(-1), 2);
+  assert.equal(job.scenes.at(-1), original.at(-1));
+  assert.equal(new Set(order).size, order.length);
+  const long = draft(job, 41);
+  await assert.rejects(
+    fillStory(job, long, true, assert.fail, async () => [1800, 1700]),
+    /overfull/,
+  );
+  assert.equal(long.length, 41);
+});
+
+test("the writer keeps the resolution for the final act and filters duplicated exchanges", async () => {
+  const job = parseClip({
+    ...input,
+    voice: "cast",
+    seconds: 120,
+    topic: "Ada bunyi di hutan. Ternyata panci!",
+  });
+  const requests = [];
+  const ai = {
+    run: async (model, { messages }) => {
+      requests.push(messages[1].content);
+      if (requests.length === 1)
+        return { response: "Suara misterius\nDengar\nSusuri\nSelidiki\nKembali\nTernyata panci!" };
+      const line = "Arga: Dengar itu? | Nara: Di pohon!";
+      return {
+        response:
+          requests.length === 2
+            ? [
+                line,
+                line,
+                "Arga: Mana? | Nara: Di kiri.",
+                "Arga: Ke sana? | Nara: Yuk!",
+                "Arga: Tunggu! | Nara: Kenapa?",
+                "Arga: Ada apa? | Nara: Dahan patah!",
+              ].join("\n")
+            : line + "\nNara: Lho, panci kita! | Arga: Pantas!",
+      };
+    },
+  };
+  const write = storyWriter(ai, job);
+  const opening = await writeScenes(ai, job, write);
+  assert.equal(opening.length, 5);
+  assert.ok(!requests[1].includes("panci"));
+  const closing = await write(1, "", opening, { ending: true });
+  assert.ok(requests.at(-1).includes("Ternyata panci!"));
+  assert.equal(closing[0].text, "Lho, panci kita! Pantas!");
+});
+
+test("one short reaction fills a small gap without splitting dialogue or stretching speech", async () => {
+  const job = parseClip({
+    ...input,
+    voice: "cast",
+    script: [
+      "Nara: Apa itu? | Arga: Senter!",
+      "Arga: Dengar! | Nara: Suara apa?",
+      "Nara: Panci kita! | Arga: Pantas!",
+    ],
+  });
+  const writer = storyWriter({ run: async () => ({ response: "Arga: Coba lihat!" }) }, job);
+  const order = await fillStory(job, job.scenes, true, writer, async (s) =>
+    s.turns.length === 1 ? [1000] : [2100, 2000],
+  );
+  checkPacing(job, job.scenes);
+  assert.deepEqual(order, [0, 1, 3, 2]);
+  assert.equal(job.scenes[2].turns.length, 1);
+});
+
+test("same-location dialogue stays visible across variable scene boundaries", () => {
+  const job = parseClip({ ...input, voice: "cast" });
+  const scenes = draft(job, 3);
+  scenes.forEach((s, i) => {
+    s.shot = "forest";
+    s.frames = [55, 77, 60][i];
+  });
+  const shots = BrekayWorld.plan("Di hutan", scenes);
+  const cast = { plan: BrekayCast.plan(shots), lead: BrekayCast.actors[0] };
+  assert.deepEqual(
+    shots.map((s) => s.startFrame),
+    [0, 55, 132],
+  );
+  assert.deepEqual(
+    cast.plan.map((s) => s.startFrame),
+    [0, 55, 132],
+  );
+  const ctx = createCanvas(720, 1280).getContext("2d");
+  BrekayWorld.draw(ctx, "bm-cinema", shots, 1, 0, "full", cast);
+  const pixels = ctx.getImageData(0, 0, 720, 690).data;
+  const colors = new Set(new Uint32Array(pixels.buffer));
+  assert.ok(colors.size > 100);
 });
