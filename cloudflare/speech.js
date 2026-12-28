@@ -125,7 +125,7 @@ const BrekaySpeech = (() => {
 
   const outputRate = 48000,
     slot = outputRate * 5;
-  function perform(x, emotion, cast) {
+  function perform(x, { shape: contour, level }, cast) {
     // Trim only outer silence. Keep the original pauses between phrases.
     let begin = 0,
       end = x.length;
@@ -133,7 +133,6 @@ const BrekaySpeech = (() => {
     while (end > begin && Math.abs(x[end - 1]) < 0.003) end--;
     if (end - begin < rate * 0.14) throw Error("silence");
     x = x.subarray(Math.max(0, begin - (cast ? 1100 : 1600)), Math.min(x.length, end + (cast ? 1700 : 3400)));
-    const [, , contour, level] = BrekayDelivery.cues[emotion];
     const size = Math.min(Math.ceil((x.length * outputRate) / rate), Math.floor(outputRate * 4.6));
     const y = new Float32Array(size);
     // Warped playback follows a continuous contour, preserving both endpoints.
@@ -166,7 +165,7 @@ const BrekaySpeech = (() => {
   async function prepare(voice) {
     model = await load(voice);
   }
-  async function dialogue(turns, flexible = false) {
+  async function dialogue(turns, flexible = false, casual = true) {
     const voices = [];
     const weights = turns.map((t) => Math.max(9, t.text.length) ** 0.72);
     const total = weights.reduce((a, b) => a + b, 0);
@@ -174,22 +173,9 @@ const BrekaySpeech = (() => {
       // Allow each synthesis its own leading and trailing silence, then trim
       // that silence before aligning the reply. Never truncate a spoken word.
       const budget = turns.length === 1 ? 4.64 : (flexible ? 0.88 : 0.69) + (4.12 * weights[i]) / total;
-      // A quick answer picks up the previous speaker's momentum. Reassurance takes a breath.
-      const pace =
-        speaker && i
-          ? ["calm", "sad"].includes(emotion)
-            ? 0.98
-            : turns[0].text.endsWith("?")
-              ? 1.035
-              : 1
-          : 1;
-      const x = await model.synth(
-        BrekayDelivery.inflect(text, emotion),
-        BrekayDelivery.cues[emotion][1] * pace,
-        voice,
-        budget,
-      );
-      voices.push(perform(x, emotion, speaker));
+      const take = BrekayDelivery.reading(text, emotion, turns[i - 1], casual);
+      const x = await model.synth(take.line, take.speed, voice, budget);
+      voices.push(perform(x, take, speaker));
     }
     const lengths = voices.map((y) => Math.ceil(y.length / 48));
     const timing = flexible

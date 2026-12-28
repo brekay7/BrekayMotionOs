@@ -327,6 +327,9 @@ article > div {
 .narration .look-controls {
   grid-template-columns: 1fr 1fr;
 }
+.narration .register {
+  grid-column: 1 / -1;
+}
 .narration label {
   display: grid;
   gap: 6px;

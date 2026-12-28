@@ -148,7 +148,15 @@ globalThis.BrekayWorld = (() => {
         const last = previous.at(-1);
         const update = /\b(reda|cerah)\b/i.test(s.text) && ["rain", "storm"].includes(last) ? "sky" : direct;
         const place = update === "sound" && key !== "sound" && last ? null : update;
-        shot = shots.includes(s.shot) ? s.shot : place || last || key || "village";
+        // Ignore a stray AI location code in the middle of a conversation.
+        // A spoken change of place or an explicit editor override still wins.
+        const hint = shots.includes(s.shot) && s.shot;
+        const supported =
+          hint &&
+          (!last ||
+            last === hint ||
+            cues.find(([id]) => id === hint)[1].test((topic + " " + s.text).toLowerCase()));
+        shot = supported ? hint : hint && last ? last : place || last || key || "village";
       }
       if (shots.includes(s.override)) shot = s.override;
       previous.push(shot);
@@ -1310,14 +1318,6 @@ globalThis.BrekayWorld = (() => {
     const left = ["news", "journal", "terminal", "brutal", "type", "timeline", "market", "poster"].includes(
       kind,
     );
-    if (turn) {
-      const actor = BrekayCast.actors.find((p) => p.name === turn.speaker);
-      const x = left ? 71 : 360;
-      const offset = left ? 0 : -79;
-      box(x + offset, 750, 158, 49, "#111627f2", 24);
-      circle(x + offset + 23, 775, 8, actor.accent);
-      label(actor.name.toUpperCase(), x + offset + 89, 784, 25, white, "center", "Jakarta, sans-serif", 109);
-    }
     const text = font === "bold" ? caption.toUpperCase() : caption;
     const words = text.trim().split(/\s+/);
     let size = font === "serif" ? 72 : 64,
@@ -1333,7 +1333,7 @@ globalThis.BrekayWorld = (() => {
       if (lines.length * size < (turn ? 220 : 274)) break;
     }
     const step = size * 1.14,
-      top = (turn ? 985 : 945) - (lines.length - 1) * step * 0.5;
+      top = 945 - (lines.length - 1) * step * 0.5;
     let offset = 0;
     lines.forEach((s, j) => {
       const v = turn ? clamp((turn.elapsed + 0.07 - j * 0.023) * 6) : clamp((t - 0.08 * j) * 2.85),

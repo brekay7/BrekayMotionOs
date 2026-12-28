@@ -16,6 +16,12 @@ Pada Workers Free, [Browser Run](https://developers.cloudflare.com/browser-run/l
 
 Video baru di panel memakai **Mode suara → Dialog karakter**. Tulis topik dan biarkan naskah kosong agar AI membuat percakapan. Pilih **Suara tiap karakter** untuk mencoba sepuluh suara lewat tombol **Dengar**. Arga, Nara, Damar, Alya dan Wira selalu memakai suara yang berbeda. Memilih suara yang sudah digunakan akan menukar suara dua karakter. Pilihan disimpan bersama video dan dipulihkan saat memilih **Edit**. Memutar sampel tidak memakai kuota Browser Run.
 
+### Gaya bicara
+
+**Santai** aktif untuk video baru dengan dialog atau narator tunggal. AI memakai bahasa percakapan dan mengatur intonasi sesuai tanda baca, emosi, serta ucapan sebelumnya. **Formal** memakai bahasa baku dan intonasi lebih terukur. Naskah yang ditulis sendiri tetap utuh. Perubahan gaya juga berlaku untuk tombol **Dengar**. Sepuluh sampel Santai tersedia di `cloudflare/samples` dan diputar tanpa sintesis ulang.
+
+Untuk video baru di panel, Arga memakai suara Bima dan Nara memakai Laras. Atur sesuai kebutuhan melalui **Suara tiap karakter**. Saat memilih **Edit**, video yang sudah memiliki pengaturan suara tetap memakai pilihan tersimpan. Render ulang untuk mendapatkan MP4 tanpa label nama.
+
 ### Durasi dan jeda
 
 **Durasi penuh · Dialog otomatis** adalah ritme bawaan untuk dialog karakter. Untuk video dua menit, pilih **2 menit**, isi topik dan kosongkan naskah. AI merancang alur, mengukur waktu bicara setiap tokoh dan melanjutkan cerita sampai pas 2.880 frame pada 24 fps. Jumlah adegan dan giliran bicara mengikuti hasil sintesis suara. Jeda yang dijadwalkan berkisar 85–245 milidetik dalam satu adegan dan 185–360 milidetik saat berganti adegan. Jeda alami di dalam ucapan bisa berbeda.
@@ -42,7 +48,7 @@ Damar: Kok lama banget? | Arga: Kita tadi keliling dulu.
 
 AI menulis hingga enam adegan sekaligus dan memakai hingga empat adegan sebelumnya sebagai konteks. Saat mengekspor, Cloudflare memproses video tiap sepuluh detik dalam satu sesi. Persentase kemajuan muncul di hasil render. Video panjang dengan banyak dialog bisa menghabiskan sebagian besar kuota gratis harian.
 
-Nama pembicara tampil bersama takarir. Hanya ucapannya yang dibacakan. Atur emosi pembicara dan penjawab lewat menu bernama masing-masing. Gerak alis, mata, kepala dan tangan mengikuti emosi dan tekanan suara. Pendengar melirik pembicara, mengangguk atau menunjukkan reaksi terkejut. Pratinjau memperkirakan waktu bicara. Di MP4, pergantian pembicara dan takarir mengikuti waktu audio setiap ucapan, sementara bukaan mulut mengikuti amplitudo suara. Pratinjau dan video baru tidak menampilkan nomor adegan di bagian atas.
+Nama pembicara tetap tersedia di editor untuk mengatur suara dan emosi. Pratinjau dan video menampilkan teks ucapan tanpa label nama. Atur emosi pembicara dan penjawab lewat menu bernama masing-masing. Gerak alis, mata, kepala dan tangan mengikuti emosi dan tekanan suara. Pendengar melirik pembicara, mengangguk atau menunjukkan reaksi terkejut. Pratinjau memperkirakan waktu bicara. Di MP4, pergantian pembicara dan takarir mengikuti waktu audio setiap ucapan, sementara bukaan mulut mengikuti amplitudo suara. Pratinjau dan video baru tidak menampilkan nomor adegan di bagian atas.
 
 Untuk narasi tunggal, pilih nama narator pada **Mode suara** dan tekan **Dengar contoh**. **Tanpa narasi** mempertahankan SFX dan melewati sintesis suara. Video lama tetap sama sampai dirender ulang.
 

@@ -804,3 +804,72 @@ test("same-location dialogue stays visible across variable scene boundaries", ()
   const colors = new Set(new Uint32Array(pixels.buffer));
   assert.ok(colors.size > 100);
 });
+
+test("dialogue captions show spoken words without name badges in every style", () => {
+  const job = parseClip({ ...input, voice: "cast", script: ["Nara: Dengar! | Arga: Sebentar!"] });
+  const shots = BrekayWorld.plan(job.topic, job.scenes);
+  const cast = { plan: BrekayCast.plan(shots), lead: BrekayCast.actors[0] };
+  const ctx = createCanvas(108, 192).getContext("2d");
+  ctx.scale(0.15, 0.15);
+  const labels = [];
+  ctx.fillText = (text) => labels.push(text.toLowerCase());
+  for (const style of Object.keys(BrekayLooks)) {
+    for (const turn of shots[0].turns) {
+      labels.length = 0;
+      BrekayWorld.draw(ctx, style, shots, 0, turn.startMs / 1000 + 0.25, "full", cast);
+      assert.ok(labels.includes(turn.text.toLowerCase()), style);
+      assert.doesNotMatch(labels.join(" "), /\b(nara|arga)\b/i, style);
+    }
+  }
+  assert.equal(delivery.scriptLine(job.scenes[0]), "Nara: Dengar! | Arga: Sebentar!");
+});
+
+test("casual and formal readings keep script text, speaker assignments and expressive pacing separate", async () => {
+  const lines = [
+    "Nara: Apakah kamu mendengar itu? | Arga: Tidak, sebentar.",
+    "Nara: Sepertinya hujan. | Arga: Sudah reda.",
+    "Nara: Mari pulang. | Arga: Baik.",
+  ];
+  const base = { ...input, voice: "cast", register: "casual" };
+  const casual = parseClip(base);
+  const formal = parseClip({ ...base, register: "formal" });
+  assert.equal(parseClip({ ...base, register: 1 }), null);
+  assert.deepEqual(casual.voiceMap, ["M1", "F1", "M2", "F4", "M3"]);
+  const ai = { run: async (model, body) => ({ response: lines.join("\n") }) };
+  const result = await writeScenes(ai, casual);
+  assert.equal(result[0].text, "Kamu denger itu? Nggak, bentar.");
+  assert.deepEqual((await writeScenes(ai, formal)).map(delivery.scriptLine), lines);
+  assert.deepEqual(parseClip({ ...base, script: lines }).scenes.map(delivery.scriptLine), lines);
+  const take = delivery.reading("Eh tunggu... kok bisa?", "curious", null);
+  assert.equal(take.line, "Eh, tunggu, kok bisa?");
+  const standard = delivery.reading("Eh tunggu... kok bisa?", "curious", null, false);
+  assert.equal(standard.line, "Eh tunggu... kok bisa?");
+  assert.ok(take.shape.at(-1) > standard.shape.at(-1));
+  const reply = delivery.reading("Aku juga denger dari sini.", "happy", { text: "Ada suara?" });
+  assert.ok(reply.speed > delivery.reading("Aku juga denger dari sini.", "happy").speed);
+  assert.ok(delivery.reading("Tenang aja.", "calm").speed < reply.speed);
+});
+test("AI continuations filter repeated turns even when the answer changes", async () => {
+  const job = parseClip({ ...input, voice: "cast", lead: 1, register: "casual" });
+  const previous = draft(job, 1);
+  const ai = {
+    run: async () => ({
+      response:
+        "Nara: Kamu di mana! | Arga: Dekat pohon.\nNara: Aku lihat sentermu. | Arga: Ikuti cahayanya!",
+    }),
+  };
+  const next = await storyWriter(ai, job)(1, "", previous);
+  assert.equal(next[0].turns[0].text, "Aku lihat sentermu.");
+});
+test("location stays grounded across dialogue but can change on a spoken cue or manual override", () => {
+  const shots = ["forest", "undersea", "undersea", "forest"].map((shot, i) => ({
+    shot,
+    text: i === 2 ? "Yuk, kita menyelam!" : "Denger, nggak?",
+    turns: [{ speaker: "Arga" }],
+  }));
+  shots[3].override = "night";
+  assert.deepEqual(
+    BrekayWorld.plan("Di hutan", shots).map((s) => s.shot),
+    ["forest", "forest", "undersea", "night"],
+  );
+});

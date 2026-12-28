@@ -123,9 +123,38 @@ const BrekayDelivery = (() => {
     return text;
   }
 
+  // Let the sentence guide the performance. Punctuation here affects only the
+  // TTS input, never the displayed captions or the script saved in the editor.
+  function reading(text, emotion, previous, casual = true) {
+    const [, speed, shape, level] = cues[emotion];
+    let line = inflect(text, emotion);
+    if (!casual) return { line, speed, shape, level };
+    line = line
+      .replace(/\.{2,}\s*(?=\p{L})/gu, ", ")
+      .replace(/^(eh|loh|lho|lah|wah|waduh|aduh|nah|iya|oh|kok bisa)\s+(?=\p{L})/iu, "$1, ")
+      .replace(/([?!])[!?]+/g, "$1");
+    const soft = ["sad", "calm"].includes(emotion);
+    const question = line.endsWith("?");
+    const response = previous?.text?.endsWith("?");
+    const quick = line.split(/\s+/).length <= 3;
+    const pickup = /^(eh|loh|lho|lah|hah|wah|waduh|aduh|nah|iya|oh|kok|masa)\b/i.test(line);
+    const stress = line.endsWith("!") || emotion === "amazed" || emotion === "excited";
+    const lift = question ? 1.65 : stress ? -1.0 : -0.55;
+    // A reply picks up the previous thought, while a reflective line gets room.
+    const arc = [pickup ? 1.2 : response ? 0.65 : 0, 0.45, -0.38, stress ? 0.74 : 0.25, lift];
+    const tempo = soft ? 0.97 : quick ? 0.975 : response ? 1.025 : 1;
+    return {
+      line,
+      speed: speed * tempo,
+      shape: shape.map((v, i) => v + arc[i] * (soft ? 0.35 : 1)),
+      level: level * (soft ? 0.95 : pickup ? 1.035 : 1),
+    };
+  }
+
   // These indices match the built-in illustrated actors, never their position on screen.
   const actors = ["Arga", "Nara", "Damar", "Alya", "Wira"];
   const defaults = ["M4", "F2", "M2", "F4", "M3"];
+  const casualVoices = ["M1", "F1", "M2", "F4", "M3"];
   function validMap(map) {
     return (
       Array.isArray(map) &&
@@ -306,8 +335,10 @@ const BrekayDelivery = (() => {
     emotion,
     speakable,
     inflect,
+    reading,
     actors,
     defaults,
+    casualVoices,
     validMap,
     nameOf,
     parseLine,

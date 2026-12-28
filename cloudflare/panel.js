@@ -64,6 +64,7 @@ const narrator = $("#narrator"),
 const { voices, cues, emotion } = BrekayDelivery;
 const isDialogue = () => narrator.value === "cast";
 const pace = $("#pace");
+const register = $("#register");
 const fills = () => isDialogue() && pace.value === "fill";
 const targetSeconds = () => Number(form.elements.seconds.value);
 const editorRows = () =>
@@ -71,7 +72,7 @@ const editorRows = () =>
     ? Math.min(BrekayDelivery.lineLimit(targetSeconds()), $("#script").value.trim().split("\n").length)
     : targetSeconds() / 5;
 pace.onchange = () => showScene();
-let voiceMap = [...BrekayDelivery.defaults];
+let voiceMap = [...BrekayDelivery.casualVoices];
 narrator.add(new Option("Dialog karakter", "cast"));
 for (const [id, name] of Object.entries(voices))
   narrator.add(new Option(name + " · " + (id[0] === "F" ? "Wanita" : "Pria"), id));
@@ -99,7 +100,7 @@ async function audition(id, button) {
   if (stop) return;
   playing = button;
   button.textContent = "Jeda";
-  sample.src = "/samples/" + id + ".mp3";
+  sample.src = "/samples/" + (register.value === "casual" ? "casual-" : "") + id + ".mp3";
   try {
     await sample.play();
   } catch (err) {
@@ -157,17 +158,23 @@ function voiceSettings() {
       : tone.value === "auto"
         ? "Emosi mengikuti cerita."
         : "Bisa diubah per adegan.";
-  tone.disabled = off;
+  register.disabled = tone.disabled = off;
   listen.disabled = off || dialog;
-  $("#script").placeholder = dialog
-    ? "Nara: Itu suara apa? | Arga: Sepertinya petir."
-    : "Kosongkan agar AI menulis naskah.";
+  $("#script").placeholder =
+    dialog && register.value === "formal"
+      ? "Nara: Suara apa itu? | Arga: Sepertinya petir."
+      : dialog
+        ? "Nara: Eh, bunyi apa, tuh? | Arga: Kayaknya petir."
+        : "Kosongkan agar AI menulis naskah.";
   resetDemo();
 }
-narrator.onchange = tone.onchange = () => {
-  voiceSettings();
-  showScene();
-};
+narrator.onchange =
+  tone.onchange =
+  register.onchange =
+    () => {
+      voiceSettings();
+      showScene();
+    };
 voiceRows();
 voiceSettings();
 // Keep a generated cue only while the original line is unchanged.
@@ -577,6 +584,7 @@ function card(job) {
     voiceMap = [...(job.voiceMap || BrekayDelivery.defaults)];
     voiceRows();
     tone.value = job.tone || "auto";
+    register.value = job.register || "casual";
     voiceSettings();
     hint();
     $("#script").value = job.scenes?.map(BrekayDelivery.scriptLine).join("\n") || "";
@@ -641,6 +649,7 @@ form.onsubmit = async (event) => {
     topic: $("#topic").value.trim(),
     style: values.style,
     voice: narrator.value,
+    register: register.value,
     tone: tone.value,
     seconds: Number(values.seconds),
     casting: $("#casting").value,

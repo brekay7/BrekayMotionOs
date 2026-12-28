@@ -122,6 +122,8 @@ def build():
         if compressed:
             data = gzip.compress(data, mtime=0)
         files[path] = [mime, base64.b64encode(data).decode(), compressed]
+    for src in sorted((HERE / "samples").glob("[FM][1-5].mp3")):
+        files["/samples/casual-" + src.name] = ["audio/mpeg", base64.b64encode(src.read_bytes()).decode(), False]
     login = (HERE / "login.html").read_text()
     (OUT / "ui.mjs").write_text(
         "export const login="

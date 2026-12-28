@@ -35,6 +35,10 @@ export function parseClip(value) {
       return null;
     result.voice = value.voice;
   }
+  if (value.register !== undefined) {
+    if (!["casual", "formal"].includes(value.register)) return null;
+    result.register = value.register;
+  }
   if (value.tone !== undefined) {
     if (!validTone(value.tone)) return null;
     result.tone = value.tone;
@@ -55,7 +59,8 @@ export function parseClip(value) {
     if (value.fill !== undefined && typeof value.fill !== "boolean") return null;
     result.fill = value.fill ?? value.tight === undefined;
     result.tight = result.fill || value.tight !== false;
-    result.voiceMap = value.voiceMap ?? BrekayDelivery.defaults;
+    result.voiceMap =
+      value.voiceMap ?? (value.register === "casual" ? BrekayDelivery.casualVoices : BrekayDelivery.defaults);
   }
   if (value.script !== undefined) {
     if (
@@ -123,12 +128,24 @@ function sceneFor(line, shot) {
   return shots.includes(shot) ? { text, shot } : { text };
 }
 
+function relaxed(job) {
+  return job.register !== "formal" && !/\b(formal|resmi|baku|sopan|wawancara|pidato)\b/i.test(job.topic);
+}
+
+function speakingStyle(job) {
+  if (!relaxed(job))
+    return "Gunakan bahasa Indonesia baku, sopan dan lugas. Pertahankan sapaan formal secara konsisten.";
+  if (job.voice !== "cast")
+    return "Berceritalah seperti sedang ngobrol dengan satu teman. Pakai kalimat lisan yang ringan dan bervariasi. Tunjukkan contoh konkret. Hindari gaya pidato dan jargon.";
+  return "Mereka teman dekat. Pakai aku dan kamu. Tulis seperti obrolan lisan. Misalnya: 'Eh, kok sepi?' lalu 'Lah, kamu yang minta tenang.' Sesekali gunakan potongan kalimat, celetukan, atau sambung kalimat teman. Gunakan kata sehari-hari seperti udah, nggak, kok, atau nih secukupnya. Hindari sapaan nama, gaya wawancara, pola tanya jawab terus-menerus dan seruan di tiap baris. Setiap jawaban menyambung detail sebelumnya. Variasikan panjang kalimat.";
+}
+
 function dialoguePrompt(job, count) {
   const lead = BrekayDelivery.actors[job.lead ?? 0];
   const other = lead === "Nara" ? "Arga" : "Nara";
   return `Tulis dialog animasi bahasa Indonesia. Dua teman sedang mengalami kejadian di topik pengguna. Mulai saat sesuatu terjadi, tanpa salam atau perkenalan. Tiap balasan harus menanggapi hal spesifik yang baru diucapkan. ${job.fill ? "Tulis hanya potongan yang diminta. Sebut benda dan tindakan spesifik alih-alih kata samar seperti sesuatu atau itu. Setiap baris mengungkap informasi baru. Jangan menyelesaikan cerita sebelum bagian penutup. Hindari reaksi kosong seperti 'Wah, aku senang' atau 'Aku juga'." : "Selesaikan masalah di akhir cerita."}
 Tepat ${count} baris. Dua pembicara berbeda per baris. Jaga agar percakapan punya arah, bukan pengulangan reaksi. Tokoh utama ${lead}. Libatkan tokoh lain yang diminta. Pilihan nama hanya ${BrekayDelivery.actors.join(", ")}.
-Gunakan aku dan kamu secara konsisten. Seperti obrolan sehari-hari, santai dan ringkas. Sesekali pakai kata seperti kok, nih, udah, nggak, atau yuk saat cocok. Hindari sapaan berulang, menyebut nama tiap kali bicara, gaya pembawa acara, atau berganti ke saya dan Anda. Variasikan ritme, selipkan reaksi singkat di antara kalimat yang lebih panjang. Hindari pola tanya jawab seperti kuis. Kalau topiknya edukasi, jelaskan penyebab yang benar dengan kata sehari-hari.
+${speakingStyle(job)} Kalau topiknya edukasi, jelaskan penyebab yang benar dengan kata sehari-hari.
 Sekitar ${job.fill ? "9–11" : "8–10"} kata pendek per baris, maksimal 55 karakter isi kedua ucapan. Beri tanda baca sesuai intonasi. Tulis bilangan dengan huruf.
 Format wajib latar|nama|emosi|ucapan|nama|emosi|balasan. Tanpa nomor, judul, narasi, keterangan aksi atau markdown.
 Pilih latar sesuai perubahan situasi dari ${shots.join(", ")}.
@@ -145,7 +162,7 @@ function scriptPrompt(job, count) {
   const friend =
     others.find((name) => new RegExp("\\b" + name + "\\b", "i").test(job.topic)) ??
     (lead === "Nara" ? "Arga" : "Nara");
-  return `Tulis percakapan pendek dalam bahasa Indonesia tentang topik pengguna. Dua teman mengobrol pakai aku dan kamu. Langsung mulai dari kejadian, tanpa basa-basi. Tiap balasan menanggapi kalimat sebelumnya. Hindari bahasa formal dan menyebut nama berulang kali. Tokoh utama ${lead}. Pilihan tokoh lain hanya ${others.join(", ")}. Libatkan tokoh yang diminta.
+  return `Tulis percakapan pendek dalam bahasa Indonesia tentang topik pengguna. ${speakingStyle(job)} Langsung mulai dari kejadian, tanpa basa-basi. Tiap balasan menanggapi kalimat sebelumnya. Jangan menyebut nama berulang kali. Tokoh utama ${lead}. Pilihan tokoh lain hanya ${others.join(", ")}. Libatkan tokoh yang diminta.
 Tulis persis ${count} baris tanpa judul, nomor, narasi, keterangan, atau tanda kutip. Tiap baris berisi dua ucapan pendek dengan pemisah |. Variasikan ucapan pendek dan panjang, sekitar sembilan kata per baris. ${job.fill ? "Ikuti tahap yang diminta. Jangan mendahului penyelesaian." : "Akhiri cerita dengan jelas di bagian terakhir."}
 Format satu baris
 ${lead}: Kamu dengar itu? | ${friend}: Iya, suara ombak!`;
@@ -178,22 +195,33 @@ function scriptDialogue(answer, job, count) {
 }
 // Keep the conversational register consistent in generated scripts only.
 // Manual dialogue and topics asking for a formal register retain their wording.
+const casual = {
+  saya: "aku",
+  anda: "kamu",
+  bagaimana: "gimana",
+  mengapa: "kenapa",
+  sudah: "udah",
+  sepertinya: "kayaknya",
+  tersesat: "nyasar",
+  tidak: "nggak",
+  seperti: "kayak",
+  sebentar: "bentar",
+  mari: "yuk",
+  memang: "emang",
+  begitu: "gitu",
+  begini: "gini",
+  saja: "aja",
+  tetapi: "tapi",
+  ingin: "pengen",
+  melihat: "lihat",
+  mendengar: "denger",
+};
+const colloquialWords = new RegExp("\\b(" + Object.keys(casual).join("|") + ")\\b", "gi");
 function conversational(text) {
-  const casual = {
-    saya: "aku",
-    anda: "kamu",
-    bagaimana: "gimana",
-    mengapa: "kenapa",
-    sudah: "udah",
-    sepertinya: "kayaknya",
-    tersesat: "nyasar",
-  };
-  return text.replace(/\b(saya|anda|bagaimana|mengapa|sudah|sepertinya|tersesat)\b/gi, (word) => {
-    const replacement = casual[word.toLowerCase()];
-    return word[0] === word[0].toUpperCase()
-      ? replacement[0].toUpperCase() + replacement.slice(1)
-      : replacement;
-  });
+  return text
+    .replace(/^apakah\s+(?=\p{L})/iu, "")
+    .replace(colloquialWords, (word) => casual[word.toLowerCase()])
+    .replace(/^\p{L}/u, (letter) => letter.toUpperCase());
 }
 function directDialogue(scenes, job, count) {
   if (scenes.length !== count || scenes.some((s) => s.text.length > 66 || s.text.split(/\s+/).length > 12))
@@ -203,7 +231,7 @@ function directDialogue(scenes, job, count) {
     !scenes.some((s) => s.turns.some((t) => t.speaker === BrekayDelivery.actors[job.lead ?? 0]))
   )
     return null;
-  if (!/\b(formal|resmi|baku|sopan|anda|saya|wawancara|pidato)\b/i.test(job.topic)) {
+  if (relaxed(job)) {
     for (const scene of scenes) for (const turn of scene.turns) turn.text = conversational(turn.text);
   }
   return BrekayDelivery.direct(scenes, job);
@@ -376,9 +404,10 @@ export function storyWriter(ai, job) {
         temperature: 0.35,
         max_tokens: 360,
       });
+      const outline = output?.choices?.[0]?.message?.content ?? output?.response;
       const rows =
-        typeof output?.response === "string"
-          ? output.response
+        typeof outline === "string"
+          ? outline
               .split("\n")
               .map((s) => s.replace(/^\s*(?:[-*]|\d+[.)])?\s*/, "").trim())
               .filter(Boolean)
@@ -457,7 +486,7 @@ async function writeSection(ai, job, count, context, previous = [], topic = job.
   const prompt =
     job.voice === "cast"
       ? dialoguePrompt(job, count)
-      : `Kamu sutradara video pendek berbahasa Indonesia. Topik pengguna adalah bahan pembahasan. Tuliskan persis ${count} baris. Format setiap baris adalah latar|jumlah pemeran|emosi|kalimat. Pilih emosi tiap baris sesuai alur cerita dari ${Object.keys(BrekayDelivery.cues).join(", ")}. Gunakan kalimat lisan bahasa Indonesia yang alami dan mudah diucapkan, 8 sampai 11 kata per kalimat, sekitar 45 sampai 64 karakter. Tulis bilangan dengan huruf dan gunakan tanda baca untuk intonasi. Pilih 0 hingga 5 pemeran sesuai aksi, gunakan 0 untuk detail benda, pertahankan tokoh yang sama selama dialog. Jika topik berupa kisah, ceritakan peristiwa dan perubahan tokoh. Kode yang tersedia: ${shots.join(", ")}. Pilih latar yang mengikuti aksi dan suasana cerita. Susun lokasi pembuka, detail proses, kemudian hasilnya. Tampilkan perubahan visual pada tiap adegan. Gunakan kode berbeda jika subjek berubah. Dua kode khusus: optics untuk pembiasan dan scatter untuk hamburan cahaya. Jangan gunakan nomor, judul, markup atau emoji. Untuk topik edukasi, buka dengan pertanyaan spesifik lalu jawab dengan mekanisme yang benar. Hindari pengulangan. Contoh format satu baris:
+      : `Kamu sutradara video pendek berbahasa Indonesia. ${speakingStyle(job)} Topik pengguna adalah bahan pembahasan. Tuliskan persis ${count} baris. Format setiap baris adalah latar|jumlah pemeran|emosi|kalimat. Pilih emosi tiap baris sesuai alur cerita dari ${Object.keys(BrekayDelivery.cues).join(", ")}. Gunakan kalimat lisan bahasa Indonesia yang alami dan mudah diucapkan, 8 sampai 11 kata per kalimat, sekitar 45 sampai 64 karakter. Tulis bilangan dengan huruf dan gunakan tanda baca untuk intonasi. Pilih 0 hingga 5 pemeran sesuai aksi, gunakan 0 untuk detail benda, pertahankan tokoh yang sama selama dialog. Jika topik berupa kisah, ceritakan peristiwa dan perubahan tokoh. Kode yang tersedia: ${shots.join(", ")}. Pilih latar yang mengikuti aksi dan suasana cerita. Susun lokasi pembuka, detail proses, kemudian hasilnya. Tampilkan perubahan visual pada tiap adegan. Gunakan kode berbeda jika subjek berubah. Dua kode khusus: optics untuk pembiasan dan scatter untuk hamburan cahaya. Jangan gunakan nomor, judul, markup atau emoji. Untuk topik edukasi, buka dengan pertanyaan spesifik lalu jawab dengan mekanisme yang benar. Hindari pengulangan. Contoh format satu baris:
 undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const dialogue = job.voice === "cast";
@@ -469,7 +498,7 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
           {
             role: "system",
             content: single
-              ? `Tulis satu ucapan penghubung pendek dalam bahasa Indonesia yang langsung menanggapi ucapan terakhir dan cocok sebelum kalimat selanjutnya. Dua hingga empat kata. Satu pembicara dari ${BrekayDelivery.actors.join(", ")} sesuai konteks. Hanya satu baris dalam format Nama: Ucapan.`
+              ? `${speakingStyle(job)} Tulis satu ucapan penghubung pendek dalam bahasa Indonesia yang langsung menanggapi ucapan terakhir dan cocok sebelum kalimat selanjutnya. Dua hingga empat kata. Satu pembicara dari ${BrekayDelivery.actors.join(", ")} sesuai konteks. Hanya satu baris dalam format Nama: Ucapan.`
               : dialogue && attempt
                 ? scriptPrompt(job, count)
                 : prompt,
@@ -500,14 +529,18 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
     if (dialogue) {
       if (job.fill) {
         // A malformed row should not force a full six-scene rewrite.
-        const seen = new Set(previous.map((scene) => scene.text.toLowerCase().replace(/[^\p{L}\d]/gu, "")));
+        const keyOf = (text) => text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+        const seen = new Set(previous.map((s) => keyOf(s.text)));
+        const repeated = new Set(previous.slice(-12).flatMap((s) => s.turns.map((t) => keyOf(t.text))));
         const fresh = [];
         for (const row of rows) {
           const one = aiDialogue([row], job, 1) || scriptDialogue(row, job, 1);
           if (!one) continue;
-          const key = one[0].text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
-          if (seen.has(key)) continue;
+          const key = keyOf(one[0].text);
+          const phrases = one[0].turns.map((t) => keyOf(t.text));
+          if (seen.has(key) || phrases.some((p) => p.length >= 10 && repeated.has(p))) continue;
           seen.add(key);
+          for (const phrase of phrases) repeated.add(phrase);
           fresh.push(one[0]);
           if (fresh.length === count) break;
         }
@@ -526,7 +559,11 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
       const [shot, count, ...rest] = row.split("|");
       const cue = rest.length >= 2 ? rest.shift().trim().toLowerCase() : "";
       const line = rest.length ? rest.join(" ") : count;
-      const scene = sceneFor(line.replace(/[*#`]/g, ""), shot.trim());
+      const clean = line.replace(/[*#`]/g, "").trim();
+      const scene = sceneFor(
+        relaxed(job) && job.register === "casual" ? conversational(clean) : clean,
+        shot.trim(),
+      );
       if (Object.hasOwn(BrekayDelivery.cues, cue)) scene.suggested = cue;
       if (rest.length && /^[0-5]$/.test(count.trim())) scene.people = Number(count);
       return scene;
@@ -686,7 +723,10 @@ export async function runCloud(ctx, env) {
             const timing = await evaluate(
               "speech.dialogue(" +
                 JSON.stringify(args) +
-                (job.fill ? ",true" : "") +
+                "," +
+                Boolean(job.fill) +
+                "," +
+                relaxed(job) +
                 ").catch(e=>e.message==='length'?'length':'invalid')",
             );
             if (timing === "length") throw Error("length");
