@@ -19,7 +19,7 @@ Untuk mencoba, pilih **15 detik**, **Dialog karakter**, dan mode durasi penuh. B
 | Kamera Render Cloud | Penggunaan |
 | --- | --- |
 | Ikuti aksi | Kamera mendekat dan bergeser mengikuti pelaku dengan latar hasil render Kisalora. |
-| Orbit 360° · Set 3D | Kamera mengitari lingkungan 3D buatan Brekay. Karakter 2.5D diposisikan agar percakapan dan perpindahan benda tetap terlihat. Satu putaran untuk klip 15 detik. |
+| Ikuti cerita · Set 3D | Kamera menjaga sudut saat dialog. Saat tokoh berjalan, berlari, menunjuk ke kiri atau kanan, mengoper benda, atau menendang bola, kamera bisa berputar sedikit mengikuti aksi. Gerakan dibatasi hingga 14° dan menjadi lebih kecil pada adegan pendek. |
 | Gerak halus | Kamera bergeser perlahan di atas latar hasil render Kisalora. |
 
 Buka **Storyboard dan sampul** untuk meninjau potongan naskah, memilih adegan, dan mengunduh gambar PNG vertikal. Jeda pratinjau untuk memilih bingkai lain. Klik **Edit** pada hasil render untuk meninjau naskah buatan AI. **Unduh naskah & judul** menyimpan JSON berisi waktu, aksi, dialog, profil pemeran, usulan judul dan caption.

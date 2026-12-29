@@ -1607,12 +1607,6 @@ globalThis.BrekayWorld = (() => {
         );
       c.restore();
     });
-    for (let j = 0; j < n; j++) {
-      const w = 588 / n - 8,
-        x = 70 + j * (w + 8);
-      box(x, 1145, w, 5, white + "4a", 2);
-      if (j <= i) box(x, 1145, w * (j < i ? 1 : u), 5, accent, 2);
-    }
     const wipe = turn ? 0.105 : 0.34;
     const edge =
       i && t < wipe ? 1 - t / wipe : i < n - 1 && t > duration - wipe ? 1 - (duration - t) / wipe : 0;

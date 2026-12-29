@@ -9,25 +9,65 @@ globalThis.BrekayCamera = (() => {
   };
   const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
   const smooth = (v) => clamp(v) ** 2 * (3 - 2 * clamp(v));
-  function lens(track, elapsed, length, state) {
-    // One revolution in a short. Maintain a gentle angular speed on longer
-    // stories, easing at the two frontal views where fingers and faces matter.
-    const phase = (elapsed / length) * max(1, Math.round(length / 18));
-    const angle = tau * phase - 0.23 * sin(2 * tau * phase);
+  // Absolute targets keep repeated actions from accumulating rotations.
+  // Positive yaw reveals the left side of the set.
+  function target(beat, count) {
+    const { move, who, line } = beat;
+    if (!count || !line) return;
+    const cueText = line.text.toLowerCase();
+    const side = /\bkiri\b/.test(cueText) ? 1 : /\bkanan\b/.test(cueText) ? -1 : 0;
+    if (move === "walk") return (side || -1) * 9;
+    if (move === "run") return (side || -1) * 14;
+    if (move === "point" && side) return side * 8;
+    if (move === "give") return who === 0 || count > 2 ? -5 : 5;
+    if (move === "kick") return (side || (who === 0 || count > 2 ? -1 : 1)) * 11;
+  }
+
+  // Resolve once, before drawing. A seek, a cover and a sequential render
+  // must all hold the last framing through dialogue without a return sweep.
+  function plan(tracks) {
+    let yaw = 0;
+    for (const { beats, scene, people } of tracks) {
+      for (const beat of beats) {
+        const length = (scene.frames || 120) / 24;
+        const seconds = length * (beat.until - beat.from);
+        const cue = ((beat.line?.startMs || 0) / 1000 - length * beat.from) / seconds;
+        const start = max(beat.move === "kick" ? 0.45 : 0.08, cue);
+        const end = 0.92;
+        const goal = target(beat, people.length);
+        // Smoothstep peaks at 1.5x the mean speed. Leave very short cuts still.
+        const span = seconds * (end - start);
+        const limit = min(14, span * 7);
+        const delta = goal == null || span < 0.8 ? 0 : clamp(goal - yaw, -limit, limit);
+        beat.camera = { yaw, delta, start, end };
+        yaw += delta;
+      }
+    }
+  }
+
+  function lens(state) {
+    const { camera } = state.beat;
+    const elapsed = state.t;
+    const { yaw = 0, delta = 0, start, end } = camera || {};
+    const turn = delta ? delta * smooth((state.p - start) / (end - start)) : 0;
+    const angle = ((yaw + turn) * PI) / 180;
     const C = cos(angle),
       S = sin(angle);
-    const pitch = 0.22 + 0.48 * S ** 6;
+    const pitch = 0.22;
     const up = sin(pitch),
       level = cos(pitch);
     const p = state.poses;
     const focus = state.beat.who;
     const interest = (p[focus]?.x ?? 360) - 360;
-    const group = p.reduce((sum, v) => sum + v.x - 360, 0) / max(1, p.length);
     const weight = smooth(state.p * 3) * smooth((1 - state.p) * 3);
-    const close = ["take", "give", "drink", "put", "eat", "read"].includes(state.beat.move) ? weight : 0;
-    const aimX = group * 0.48 + interest * 0.18 * close;
-    const aimZ = state.traveling ? (state.depth - 1) * 280 : 0;
-    const distance = 1470 + 155 * S * S - 106 * close;
+    const close =
+      state.beat.line && ["take", "give", "drink", "put", "eat", "read"].includes(state.beat.move)
+        ? weight
+        : 0;
+    const follow = state.traveling && state.beat.line;
+    const aimX = interest * (follow ? 0.24 * weight : 0.11 * close);
+    const aimZ = follow ? (state.depth - 1) * 280 : 0;
+    const distance = 1470 + 155 * S * S - 76 * close;
     const focal = 1450;
     // Project (right, height, toward viewer) relative to the camera target.
     function project(x, y, z) {
@@ -366,5 +406,5 @@ globalThis.BrekayCamera = (() => {
   function floorRandom(i) {
     return Math.floor(noise(i + 77) * 3);
   }
-  return { lens, background };
+  return { plan, lens, background };
 })();

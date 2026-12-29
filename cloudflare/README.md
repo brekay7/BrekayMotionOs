@@ -10,7 +10,9 @@ Worker menerima satu tugas aktif. Alarm Durable Object SQLite `Studio` dengan na
 
 ### Kisalora 2.5D
 
-`toon.js` merencanakan aksi, benda dan pelaku dari naskah dan arahan editor. `orbit.js` memproyeksikan set Brekay dari posisi kamera 3D. Kamera orbit melewati pengiriman gambar WebP dan memakai satu Canvas bersama pemeran dan takarir. Pratinjau, storyboard dan sampul berjalan di perangkat pengguna. Ekspor memakai sesi Browser Run yang sama dengan sintesis suara. Mode bersuara menyertakan efek langkah dan benda pada waktu interaksi. Mode tanpa suara narator mempertahankan SFX standar.
+`toon.js` merencanakan aksi, benda dan pelaku dari naskah dan arahan editor. `orbit.js` memproyeksikan set Brekay dari posisi kamera 3D. Mode **Ikuti cerita · Set 3D** mempertahankan nilai `orbit` agar proyek lama tetap bisa dibuka. Kamera menahan sudut terakhir selama dialog dan berputar paling jauh 14° per gerakan mengikuti aksi. Pratinjau, storyboard, sampul dan ekspor menggunakan rencana kamera yang sama.
+
+Mode ini melewati pengiriman gambar WebP dan memakai satu Canvas bersama pemeran dan takarir. Pratinjau, storyboard dan sampul berjalan di perangkat pengguna. Ekspor memakai sesi Browser Run yang sama dengan sintesis suara. Mode bersuara menyertakan efek langkah dan benda pada waktu interaksi. Mode tanpa suara narator mempertahankan SFX standar.
 
 Aksi otomatis mengandalkan kosakata Indonesia dan satu benda utama per aksi. Gunakan arahan manual untuk kalimat ambigu. Adegan edukasi yang memakai ilustrasi khusus tetap menggunakan gambar sesuai materi. Pose dan latar yang berasal dari studio utama dapat berbeda dari Render Cloud.
 

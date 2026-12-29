@@ -82,9 +82,8 @@ globalThis.BrekayToon = (() => {
   // speakers or the order in which frames render, determine possession.
   function direct(scenes, cast) {
     const cached = tracks.get(cast.plan);
-    if (cached?.scenes === scenes) return cached.result;
+    if (cached?.scenes === scenes && cached.camera === cast.camera) return cached.result;
     const topic = (scenes[0]?.topic || "").toLowerCase();
-    const length = scenes.reduce((sum, scene) => sum + (scene.frames || 120), 0) / 24;
     let held = null,
       lastItem = itemOf(topic),
       lastLocation;
@@ -116,7 +115,8 @@ globalThis.BrekayToon = (() => {
       else cues = cues.filter((q, j, all) => q.move && q.move !== all[j - 1]?.move);
       const fallback =
         scene.shot === "walk" ? "walk" : (!i && actionOf(topic)) || (arriving ? "walk" : "react");
-      if (!cues.length) cues.push({ move: fallback, who: 0, index: 0 });
+      // A default entrance is staging, not a story cue for the camera.
+      if (!cues.length) cues.push({ move: fallback, who: 0 });
       // Leave the hand enough time to reach its target on very short lines.
       if (cues.length > 1 && ((scene.frames || 120) < 46 || !uses.has(cues[1].move)))
         cues = [cues.find((q) => uses.has(q.move)) || cues[0]];
@@ -152,11 +152,24 @@ globalThis.BrekayToon = (() => {
           (["warung", "rumah"].includes(scene.plate) &&
             ["cup", "snack", "book", "apple"].includes(item) &&
             !/lantai|tanah|jatuh/.test(text));
-        return { move, who, to, item, table, before, after: held, from: k ? split : 0, until: k ? 1 : split };
+        const line = explicit ? { text } : lines[cue.index];
+        return {
+          move,
+          who,
+          to,
+          item,
+          table,
+          before,
+          after: held,
+          line,
+          from: k ? split : 0,
+          until: k ? 1 : split,
+        };
       });
-      return { people, beats, arriving, row, scene, length };
+      return { people, beats, arriving, row, scene };
     });
-    tracks.set(cast.plan, { scenes, result });
+    if (cast.camera === "orbit") BrekayCamera.plan(result);
+    tracks.set(cast.plan, { scenes, camera: cast.camera, result });
     return result;
   }
 
@@ -1291,7 +1304,7 @@ globalThis.BrekayToon = (() => {
   function draw(c, track, t, stage = {}) {
     const out = state(track, t, stage);
     if (stage.camera === "orbit") {
-      const cam = BrekayCamera.lens(track, out.t, track.length, out);
+      const cam = BrekayCamera.lens(out);
       BrekayCamera.background(c, cam, stage.set);
       projectActors(out, cam);
     }

@@ -178,9 +178,14 @@ test("the speaker takes turns, movement is time-dependent and groups stay separa
     );
   }
 });
-test("all looks produce moving frames without a watermark or scene counter", () => {
+test("all looks produce moving frames without a watermark, scene counter or progress strip", () => {
   const canvas = createCanvas(108, 192);
   const ctx = canvas.getContext("2d");
+  const rect = ctx.roundRect.bind(ctx);
+  ctx.roundRect = (x, y, w, h, ...args) => {
+    assert.ok(!(y === 1145 && h === 5 && w > 0), "scene progress drawn under captions");
+    rect(x, y, w, h, ...args);
+  };
   const labels = [];
   const text = ctx.fillText.bind(ctx);
   ctx.fillText = (value, ...args) => {
@@ -1009,12 +1014,106 @@ test("Kisalora scene controls validate motion, performer, prop and camera", () =
   assert.equal(track.people[track.beats[0].who].name, "Nara");
 });
 
-test("Kisalora orbit projects near and far objects, closes a full turn and draws without image fetches", () => {
-  const state = { poses: [], beat: { move: "react" }, p: 0.5 };
-  const project = (t) => BrekayCamera.lens(null, t, 15, state).project;
-  assert.ok(project(0)(0, 0, 300)[2] > project(0)(0, 0, -300)[2]);
-  assert.ok(project(7.5)(0, 0, 300)[2] < project(7.5)(0, 0, -300)[2]);
-  assert.ok(Math.abs(project(0)(382, 0, -705)[0] - project(15)(382, 0, -705)[0]) < 1e-6);
+function cameraTracks(cuts) {
+  const scenes = BrekayWorld.plan(
+    "Dua teman",
+    cuts.map((cut) => ({
+      text: "Oh, begitu.",
+      override: "walk",
+      castCount: 2,
+      frames: 120,
+      ...cut,
+    })),
+  );
+  return BrekayToon.direct(scenes, { camera: "orbit", plan: BrekayCast.plan(scenes) });
+}
+
+function cameraAt(track, frame) {
+  return BrekayCamera.lens(BrekayToon.state(track, frame / 24, { camera: "orbit" }));
+}
+
+test("Kisalora holds the view during dialogue, including fallback entrances and a change of set", () => {
+  const tracks = cameraTracks([
+    {},
+    { text: "Iya, enak banget.", override: "coffee" },
+    { text: "Jangan berlari!" },
+    { motion: "react", text: "Lari ke kiri!" },
+    { text: "Di mana?" },
+    { text: "Lihat!" },
+    { text: "Lari!", castCount: 0 },
+  ]);
+  const reference = cameraAt(tracks[0], 0).project(382, 0, -705);
+  for (const track of tracks) {
+    for (const f of [0, 30, 60, 90, 120]) {
+      const cam = cameraAt(track, f);
+      assert.equal(cam.angle, 0);
+      assert.deepEqual(cam.project(382, 0, -705), reference);
+    }
+  }
+});
+
+test("Kisalora uses short directional arcs, holds the last view, and skips very short beats", () => {
+  const [walk, idle, repeat, kick, quick, point] = cameraTracks([
+    { text: "Kita berjalan ke kiri." },
+    { motion: "react" },
+    { text: "Jalan ke kiri." },
+    { motion: "kick", text: "Ke kanan!" },
+    { motion: "run", frames: 16 },
+    { text: "Lihat ke kiri!" },
+  ]);
+  const end = cameraAt(walk, 120).angle;
+  assert.ok(end > 0);
+  assert.equal(cameraAt(walk, 0).angle, 0);
+  assert.equal(cameraAt(walk, 6).angle, 0);
+  assert.ok(cameraAt(walk, 60).angle > 0 && cameraAt(walk, 60).angle < end);
+  for (const t of [idle, repeat]) for (const f of [120, 80, 20, 0]) assert.equal(cameraAt(t, f).angle, end);
+  assert.equal(cameraAt(kick, 53).angle, end);
+  const afterKick = cameraAt(kick, 120).angle;
+  assert.ok(afterKick < end);
+  assert.equal(cameraAt(quick, 16).angle, afterKick);
+  assert.ok(cameraAt(point, 120).angle > afterKick);
+});
+
+test("Kisalora does not turn before the line that cues a move", () => {
+  const [track] = cameraTracks([
+    {
+      text: "Siap? Lari ke kanan!",
+      turns: [
+        { speaker: "Arga", text: "Siap?", startMs: 0, voiceMs: 1800 },
+        { speaker: "Nara", text: "Lari ke kanan!", startMs: 2300, voiceMs: 1600 },
+      ],
+    },
+  ]);
+  assert.equal(cameraAt(track, 54).angle, 0);
+  assert.ok(cameraAt(track, 98).angle < 0);
+});
+
+test("Kisalora limits angular speed and displacement over two minutes, including cuts and seeking", () => {
+  const tracks = cameraTracks(
+    Array.from({ length: 24 }, (_, i) => ({
+      motion: ["run", "give", "walk", "react"][i % 4],
+      text: i % 3 === 0 ? "Ke kiri!" : "Ke kanan!",
+    })),
+  );
+  const degrees = (t, f) => (cameraAt(t, f).angle * 180) / Math.PI;
+  const last = degrees(tracks.at(-1), 119);
+  let previous = 0;
+  for (const track of tracks) {
+    const initial = previous;
+    for (let f = 0; f <= 120; f++) {
+      const current = degrees(track, f);
+      assert.ok(Math.abs(current) <= 14.001 && Math.abs(current - initial) <= 14.001);
+      assert.ok(Math.abs(current - previous) * 24 <= 10.501);
+      previous = current;
+    }
+  }
+  assert.equal(degrees(tracks.at(-1), 119), last);
+});
+
+test("Kisalora projects near and far objects and draws without image fetches", () => {
+  const [track] = cameraTracks([{ motion: "run" }]);
+  const { project } = cameraAt(track, 90);
+  assert.ok(project(0, 0, 300)[2] > project(0, 0, -300)[2]);
   const canvas = createCanvas(108, 192),
     c = canvas.getContext("2d");
   c.scale(0.15, 0.15);
