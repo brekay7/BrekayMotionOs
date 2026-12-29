@@ -18,3 +18,6 @@ motionos/web/assets/tmp*/
 
 # Private working copy of the separately installed Stickman Video Director runtime
 /.agents/skills/directing-stickman-videos/
+
+# Private installation of the separately distributed Realism Cartoon skill
+/.agents/skills/realism-cartoon/

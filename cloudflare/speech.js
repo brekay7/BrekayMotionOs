@@ -287,7 +287,7 @@ const BrekaySpeech = (() => {
       URL.revokeObjectURL(url);
     }
   }
-  async function finish(sound, plan, mux, tracks) {
+  async function finish(sound, plan, mux, tracks, sceneFx) {
     if (!model || lines.length !== plan.length) throw Error("missing");
     const source = model.aac;
     await model.close();
@@ -295,6 +295,7 @@ const BrekaySpeech = (() => {
     const audio = await new OfflineAudioContext(1, outputRate, outputRate).decodeAudioData(sound.buffer);
     const pcm = mix(audio.getChannelData(0), plan);
     if (tracks) BrekayToon.foley(pcm,tracks,outputRate);
+    if (sceneFx) BrekayReal.effects(pcm,outputRate,sceneFx);
     await encode(pcm, mux, source);
   }
   return { prepare, dialogue, arrange, finish };

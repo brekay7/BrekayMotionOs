@@ -1,6 +1,6 @@
 import { research, material, makeArt } from "./research.mjs";
 import { withPage } from "./browser.mjs";
-import { program, track, looks, BrekayDelivery } from "./program.mjs";
+import { program, track, looks, BrekayDelivery, BrekayReal } from "./program.mjs";
 import { files } from "./ui.mjs";
 
 const shots =
@@ -31,6 +31,11 @@ export function parseClip(value) {
   if (value.production !== undefined) {
     if (!["research", "story", "library"].includes(value.production)) return null;
     result.production = value.production;
+  }
+  if (value.weather !== undefined) {
+    if (!["real-street", "real-medan"].includes(value.style) || !BrekayReal.weather.includes(value.weather))
+      return null;
+    result.weather = value.weather;
   }
   if (value.camera !== undefined) {
     if (looks[value.style][2] !== "toon" || !["orbit", "follow", "classic"].includes(value.camera))
@@ -177,6 +182,14 @@ function speakingStyle(job) {
   return (
     direction +
     register(job) +
+    (BrekayReal.parts[job.style]
+      ? " Video bedah " +
+        (job.style === "real-pc" ? "PC" : "laptop") +
+        ". Jelaskan fungsi komponen sesuai topik. Jika relevan ikuti urutan " +
+        BrekayReal.parts[job.style].join(", ") +
+        ". Hindari menyebut susunan sebagai urutan bongkar fisik. "
+      : "") +
+    (job.weather ? " Jaga suasana " + job.weather + " selama adegan. " : "") +
     (job.production && job.production !== "library"
       ? " Bangun cerita dari pemicu, tindakan, hambatan atau temuan, lalu akibat nyata. Satu perubahan yang bisa digambar tiap adegan. Jangan mengulang masalah atau menyisipkan ajakan di akhir."
       : "")
@@ -770,7 +783,8 @@ export async function runCloud(ctx, env) {
     if (narrate && !dialogue)
       for (const scene of scenes) scene.emotion = BrekayDelivery.emotion(scene, job.tone);
     const backgrounds = async (evaluate) => {
-      if (job.production === "library" || scenes.every((s) => s.override)) return;
+      if (BrekayReal.parts[job.style] || job.production === "library" || scenes.every((s) => s.override))
+        return;
       await save("art");
       await makeArt(env.AI, job, async (done, total) => {
         job.artProgress = done + "/" + total;
@@ -876,6 +890,7 @@ export async function runCloud(ctx, env) {
             scenes,
             plates,
             style: job.style,
+            weather: job.weather,
             camera: job.camera,
             topic: job.topic,
             casting: job.casting,

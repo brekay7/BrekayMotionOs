@@ -1,6 +1,6 @@
 // Runs only on the isolated Browser Run page. Use the same frame boundaries for speech, gestures, captions and effects.
 async function makeClip(
-  { scenes, style, topic, casting, lead, voice, plates, camera },
+  { scenes, style, topic, casting, lead, voice, plates, camera, weather },
   fontData,
   track,
   stepped = false,
@@ -21,7 +21,7 @@ async function makeClip(
       createImageBitmap(new Blob([decode(plates[path])], { type: "image/webp" })),
     );
   }
-  const cast = { camera, plan: BrekayCast.plan(shots, casting), lead: BrekayCast.actors[lead || 0] };
+  const cast = { camera, weather, plan: BrekayCast.plan(shots, casting), lead: BrekayCast.actors[lead || 0] };
   cast.plan.forEach((p, i) => (p.emotion = scenes[i].emotion));
   const paint = (i, t) => BrekayWorld.draw(c, style, shots, i, t, "full", cast);
   const target = new Mp4Muxer.ArrayBufferTarget();
@@ -35,7 +35,7 @@ async function makeClip(
   const sound = decode(track);
   if (voice && voice !== "off") {
     const tracks = BrekayLooks[style][2] === "toon" ? BrekayToon.direct(shots, cast) : null;
-    await BrekaySpeech.finish(sound, cast.plan, mux, tracks);
+    await BrekaySpeech.finish(sound, cast.plan, mux, tracks, {style,scenes:shots,weather});
   } else {
     const samples = scenes.length * 5 * 48000;
     const packets = [];

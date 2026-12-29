@@ -12,6 +12,7 @@
     <script src="/orbit.js" defer></script>
     <script src="/toon.js" defer></script>
     <script src="/art.js" defer></script>
+    <script src="/realism.js" defer></script>
     <script src="/world.js" defer></script>
     <script src="/delivery.js" defer></script>
     <script src="/director.js" defer></script>
@@ -50,6 +51,9 @@
               <select id="family" aria-label="Koleksi gaya"></select>
               <select id="look" name="style" aria-label="Gaya visual"></select>
             </div>
+            <label id="real-weather" hidden>Suasana
+              <select id="weather"><option value="">Otomatis · Ikuti cerita</option></select>
+            </label>
             <label id="camera-control" hidden>Kamera
               <select id="camera">
                 <option value="follow">Ikuti aksi</option>
@@ -194,6 +198,7 @@
             <select aria-label="Tujuan storyboard"></select>
             <p class="note audit" aria-live="polite"></p>
             <button type="button">Unduh storyboard</button>
+            <button hidden class="native" type="button">Unduh arahan Three.js</button>
             <button class="srt" type="button">Unduh takarir SRT</button>
           </details>
           <div class="actions"><button class="again">Edit</button><button class="remove">Hapus</button></div>

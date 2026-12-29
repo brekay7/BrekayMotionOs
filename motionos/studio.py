@@ -562,6 +562,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/app.js",
                 "/looks.js",
                 "/world.js",
+                "/realism.js",
                 "/art.js",
                 "/toon.js",
                 "/actors.js",

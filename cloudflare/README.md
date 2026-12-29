@@ -6,7 +6,7 @@ Buka [Render Cloud](https://brekaymotion.web.id/cloud) dan masuk dengan kata san
 
 Domain utama `brekaymotion.web.id` terhubung ke Worker `brekay-motionos` lewat Custom Domains. Gunakan [akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) selama aktivasi DNS atau penerbitan sertifikat. Kedua alamat menggunakan penyimpanan yang sama dan memerlukan login terpisah. Pertahankan alamat workers.dev untuk koneksi mesin produksi.
 
-Worker menerima satu tugas aktif. Alarm Durable Object SQLite `Studio` dengan nama `cloud` menjalankan tugas meskipun pengguna menutup tab. Workers AI menulis naskah bila diperlukan. Browser Run menjalankan sintesis suara, animasi Canvas, dan WebCodecs di halaman terisolasi. Keluaran berupa MP4 vertikal H.264 720 × 1280, 24 fps, dengan teks Indonesia dan audio AAC 48 kHz berisi SFX dan narasi opsional. Tersedia 60 gaya dalam enam koleksi dan lima profil pemeran ilustrasi. Profil kustom, Three.js, Blender, dan produksi 1080p tetap di studio utama.
+Worker menerima satu tugas aktif. Alarm Durable Object SQLite `Studio` dengan nama `cloud` menjalankan tugas meskipun pengguna menutup tab. Workers AI menulis naskah bila diperlukan. Browser Run menjalankan sintesis suara, animasi Canvas, dan WebCodecs di halaman terisolasi. Keluaran berupa MP4 vertikal H.264 720 × 1280, 24 fps, dengan teks Indonesia dan audio AAC 48 kHz berisi SFX dan narasi opsional. Tersedia 64 gaya dalam tujuh koleksi dan lima profil pemeran ilustrasi. Profil kustom, Three.js, Blender, dan produksi 1080p tetap di studio utama.
 
 ### Riset dan Stickman
 
@@ -21,6 +21,40 @@ Worker menerima satu tugas aktif. Alarm Durable Object SQLite `Studio` dengan na
 Integrasi mengacu pada [Stickman Video Director](https://github.com/doorlessai/stickman-video-director/tree/a51dfdf12ddbdf48eae3a9bed0aaaccbf0b2bb88) dan memakai pemeriksaan `depth` dari `b-staging.cjs` dengan [lisensi MIT](../docs/licenses/stickman-video-director.txt). Contoh video, audio, referensi dan dependensi dari repositori asal tetap di instalasi lokal terpisah. Cloudflare hanya memerlukan modul hasil build.
 
 Untuk menyiapkan instalasi baru, ambil revisi di atas dan salin direktori `skills/directing-stickman-videos` beserta LICENSE ke `.agents/skills/directing-stickman-videos` di akar proyek. Di direktori skill jalankan `npm ci --ignore-scripts` dan `npm run doctor`. Dari akar proyek jalankan `node animation/verify-director.mjs storyboard.json video.mp4` dengan berkas unduhan. Pemeriksa memakai FFprobe dan modul staging asli untuk membandingkan panjang video, giliran suara, batas adegan dan metrik storyboard. Untuk profil B, pemeriksa juga memuat panduan `style-check` 9:16. Pemeriksaan struktur ini tetap perlu dilengkapi dengan melihat gerak dan mendengar audio aktual sebelum publikasi.
+
+### Realism Cartoon
+
+Di **Gaya visual → Realism Cartoon**, pilih salah satu dari empat gaya.
+
+- **Kota sinematik** menampilkan jalan, kedai, kereta dan pantulan saat hujan. **Jelajah Medan** menambahkan unsur kota seperti angkot. Keduanya memakai ilustrasi Brekay. Coba naskah `Nara: Sore gini enaknya jalan. | Arga: Eh, mulai gerimis!` lalu `Arga: Sini, aku buka payung.` pada baris berikutnya.
+- **Suasana → Otomatis · Ikuti cerita** mempertahankan cuaca hingga ada petunjuk baru. Untuk mengunci suasana sepanjang video, pilih pagi, siang, sore, malam, mendung, gerimis, hujan, badai atau kabut. **Edit** memuat pilihan terakhir.
+- **Bedah laptop** dan **Bedah PC** memisahkan tujuh lapisan, menyorot bagian yang disebut dalam teks adegan dan merakitnya kembali. Gunakan narasi untuk menjelaskan fungsi komponen. Diagram ini menyederhanakan susunan perangkat dan tidak menunjukkan prosedur servis. Saat ada suara, pengolah audio menambahkan efek sesuai adegan seperti hujan, guntur atau bunyi klik.
+
+#### Pratinjau Three.js lokal
+
+Cloud menjalankan adaptasi Canvas Brekay dalam batas paket gratis. [Realism Cartoon karya Jhonsescobar](https://github.com/Jhonsescobar/realism-cartoon-by-jhonsescobar/tree/6221b2a7042e0ef79b10a6ab05cfce71598d02e5) tidak mencantumkan lisensi untuk mendistribusikan ulang kode dan asetnya pada revisi yang diuji. Templat asli tetap terpisah dari repositori Brekay dan Worker.
+
+Pada instalasi baru, gunakan Node.js 22 atau lebih baru, Chrome atau Chromium dan FFmpeg. Atur variabel `CHROME` bila peramban tidak terdeteksi. Dari akar proyek, pasang salinan lokal sekali saja.
+
+```sh
+mkdir -p .qa .agents/skills
+git clone https://github.com/Jhonsescobar/realism-cartoon-by-jhonsescobar.git .qa/realism-origin
+git -C .qa/realism-origin checkout 6221b2a7042e0ef79b10a6ab05cfce71598d02e5
+cp -R .qa/realism-origin/skills/realism-cartoon .agents/skills/
+npm install --ignore-scripts --prefix .agents/skills/realism-cartoon/template
+npm install --ignore-scripts --prefix .agents/skills/realism-cartoon/template-bedah-dan-kota
+```
+
+Di **Hasil render → Paket sutradara → Unduh arahan Three.js**, simpan `Brekay-Realism.json`. Unduh juga MP4 dari tugas yang sama sebagai `hasil.mp4` untuk memakai audionya. WAV dapat menggantikan MP4. Hilangkan argumen audio untuk memeriksa visual saja.
+
+```sh
+node animation/realism.mjs Brekay-Realism.json hasil.mp4
+node animation/realism.mjs Brekay-Realism.json hasil.mp4 --pratinjau
+```
+
+Setiap perintah mencetak direktori kerja baru di `.qa/realism/studio-*/`. Perintah pertama menghasilkan gambar di `cek/brekay/`. Periksa gambar sebelum menjalankan perintah kedua untuk membuat draf 15 fps setengah resolusi di `hasil/brekay-pratinjau.mp4`. Sesuai panduan skill, tunggu persetujuan draf sebelum menjalankan `node render.mjs brekay` dari direktori draf untuk hasil penuh.
+
+Kota sinematik memakai waktu adegan, pemeran, gerak dasar, cuaca dan intensitas audio untuk gerak mulut. Tiga pilihan lain menyesuaikan durasi adegan bawaan dengan takarir dan audio Brekay. Komposisi dan rupa karakter dapat berbeda dari Cloud. Periksa tulisan, merek dan izin aset Medan sebelum publikasi.
 
 ### Kisalora 2.5D
 

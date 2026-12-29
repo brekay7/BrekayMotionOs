@@ -5,6 +5,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import "../motionos/web/looks.js";
 import "../motionos/web/orbit.js";
 import "../motionos/web/toon.js";
+import "../motionos/web/realism.js";
 import "../motionos/web/world.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -194,7 +195,7 @@ test("all looks produce moving frames without a watermark, scene counter or prog
     text(value, ...args);
   };
   const styles = Object.keys(BrekayLooks);
-  assert.equal(styles.length, 60);
+  assert.equal(styles.length, 64);
   const story = BrekayWorld.plan("Petualangan", scenes);
   const cast = { plan: BrekayCast.plan(story), lead: BrekayCast.actors[1] };
   const seen = new Set();
@@ -1210,7 +1211,7 @@ test("revisited sets cycle angles without switching stories and props belong to 
   assert.equal(BrekayArt.scenery(art, { people: [] }), art);
 });
 
-test("all 60 looks consume new layered backgrounds, including without a cast", () => {
+test("all story looks consume new layered backgrounds, including without a cast", () => {
   const canvas = createCanvas(108, 192),
     ctx = canvas.getContext("2d");
   ctx.scale(0.15, 0.15);
@@ -1224,6 +1225,8 @@ test("all 60 looks consume new layered backgrounds, including without a cast", (
   );
   const cast = { plan: BrekayCast.plan(story, "none") };
   for (const id of Object.keys(BrekayLooks)) {
+    // The Medan tour and component views have a dedicated set.
+    if (id === "real-medan" || BrekayReal.parts[id]) continue;
     const draw = (hero) => {
       story[0].art.hero = hero;
       BrekayWorld.draw(ctx, id, story, 0, 3, "full", cast);
@@ -1325,4 +1328,88 @@ test("a retreat moves just the addressed listener and holds the camera", () => {
   assert.equal(track.beats[0].camera.delta, 0);
   assert.equal(at(0)[0].x, at(4)[0].x);
   assert.ok(at(4)[1].x > at(0)[1].x && at(4)[1].y < at(0)[1].y);
+});
+
+test("Realism Cartoon validates weather and follows continuity without loading Kisalora plates", () => {
+  const clip = { ...input, style: "real-street" };
+  assert.equal(BrekayReal.weather.length, 9);
+  for (const weather of BrekayReal.weather) {
+    assert.equal(parseClip({ ...clip, weather }).weather, weather);
+    assert.equal(parseClip({ ...input, weather }), null);
+    assert.equal(parseClip({ ...clip, style: "real-laptop", weather }), null);
+  }
+  assert.equal(parseClip({ ...clip, weather: "__proto__" }), null);
+  const story = BrekayWorld.plan(
+    "Hujan sore",
+    [
+      "Sore ini kita ke kota.",
+      "Wah, mulai gerimis.",
+      "Kejar angkotnya!",
+      "Hujannya deras.",
+      "Hujan sudah reda.",
+    ].map((text) => ({ text })),
+  );
+  assert.deepEqual(
+    story.map((s, i) => BrekayReal.atmosphere(story, i)),
+    ["sore", "gerimis", "gerimis", "hujan", "mendung"],
+  );
+  assert.equal(BrekayReal.atmosphere(story, 2, "kabut"), "kabut");
+  assert.deepEqual(BrekayWorld.needed("real-medan", story), []);
+  const cast = { plan: BrekayCast.plan(story, "solo"), camera: "follow" };
+  const canvas = createCanvas(108, 192),
+    ctx = canvas.getContext("2d");
+  ctx.scale(0.15, 0.15);
+  const draw = (weather) => {
+    BrekayWorld.draw(ctx, "real-street", story, 0, 1.3, "full", { ...cast, weather });
+    return canvas.toBuffer("image/png").toString("base64");
+  };
+  const frames = BrekayReal.weather.map(draw);
+  assert.equal(new Set(frames).size, 9);
+  assert.equal(draw("hujan"), frames[6]);
+});
+
+test("device inspections remain on one timeline, focus hardware and close before looping", () => {
+  const scenes = BrekayWorld.plan("Komputer", [
+    { text: "Mulai!", frames: 74 },
+    { text: "Kipas mendinginkan mesin.", frames: 181 },
+    { text: "Selesai", frames: 105 },
+  ]);
+  for (const style of ["real-laptop", "real-pc"]) {
+    const at = (i, t) => BrekayReal.inspection(style, scenes, i, t);
+    assert.equal(at(0, 0).labels.length, 7);
+    assert.ok(at(0, 0).expansion.every((v) => v === 0));
+    assert.deepEqual(at(0, 74 / 24).expansion, at(1, 0).expansion);
+    const middle = at(1, 4);
+    assert.equal(middle.focus, style === "real-laptop" ? 2 : 0);
+    assert.ok(middle.expansion.every((v) => v === 1));
+    assert.ok(at(2, 105 / 24).expansion.every((v) => v === 0));
+    const plan = BrekayDirector.realism({ topic: "Komputer", style, scenes });
+    assert.equal(plan.seconds, 15);
+    assert.deepEqual(plan.components, middle.labels);
+    assert.deepEqual(plan.shots[0].cast, []);
+  }
+});
+
+test("native cue export retains speech and weather, with deterministic rain and component effects", () => {
+  const job = {
+    style: "real-street",
+    topic: "Nara di jalan",
+    scenes: [{ text: "Nara lari!", voiceMs: 1200 }],
+    weather: "badai",
+    voice: "F1",
+  };
+  const plan = BrekayDirector.realism(job);
+  assert.equal(plan.shots[0].weather, "badai");
+  assert.deepEqual(plan.shots[0].voice[0].time, [0.24, 1.44]);
+  const render = (style, weather) => {
+    const pcm = new Float32Array(40000);
+    BrekayReal.effects(pcm, 8000, { style, weather, scenes: BrekayWorld.plan(job.topic, job.scenes) });
+    return pcm;
+  };
+  const rain = render("real-street", "hujan");
+  assert.ok(rain.some((x) => x !== 0));
+  assert.deepEqual(rain, render("real-street", "hujan"));
+  assert.ok(render("real-medan", "sore").every((x) => !x));
+  assert.ok(render("real-pc").some((x) => x !== 0));
+  assert.ok(render("kis-story", "hujan").every((x) => !x));
 });

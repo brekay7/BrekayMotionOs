@@ -151,7 +151,7 @@ globalThis.BrekayWorld = (() => {
     return plateFor[shot] || previous || "pagi";
   }
   function plateName(style, scene) {
-    if (looks[style]?.[2] !== "toon") return null;
+    if (looks[style]?.[2] !== "toon" || style.startsWith("real-")) return null;
     let name = scene.plate === undefined ? plateFor[scene.shot] : scene.plate;
     if (scene.override) return name;
     if (style === "kis-kota") {
@@ -418,6 +418,11 @@ globalThis.BrekayWorld = (() => {
     const track = kind === "toon" && cast ? BrekayToon.direct(scenes, cast)[i] : null;
     const skin = style.startsWith("stick-") ? style : null;
     const art = scene.art;
+    if (style.startsWith("real-")) {
+      BrekayReal.draw(c, style, scenes, i, t, cast, track);
+      if (mode === "full") popCaption(c, scene, t, duration);
+      return;
+    }
     if (kind === "toon") {
       const name = plateName(style, scene);
       if (art) {

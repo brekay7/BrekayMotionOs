@@ -7,6 +7,7 @@ import "../motionos/web/actors.js";
 import "../motionos/web/looks.js";
 import "../motionos/web/art.js";
 import "../motionos/web/toon.js";
+import "../motionos/web/realism.js";
 import "../motionos/web/world.js";
 
 const canvas = createCanvas(720, 1280);
@@ -31,7 +32,7 @@ for await (const request of input) {
     }
     const cast = BrekayCast.plan(scenes, actor.show === "auto" ? "auto" : "solo");
     BrekayCast.render(ctx, cast, index, frame / 60, actor, true, textures.get(token));
-  } else if (style.startsWith("stick-")) {
+  } else if (/^(stick|real)-/.test(style)) {
     if (!illustrated) {
       illustrated = BrekayArt.draft(scenes[0].topic, scenes.map((s) => ({ ...s })));
       cast = { plan: BrekayCast.plan(illustrated) };

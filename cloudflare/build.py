@@ -35,12 +35,14 @@ def render_bundle():
     program += (WEB / "actors.js").read_text() + "\n"
     program += (WEB / "art.js").read_text() + "\n"
     program += (WEB / "toon.js").read_text() + "\n"
+    program += (WEB / "realism.js").read_text() + "\n"
     program += (WEB / "orbit.js").read_text() + "\n"
     program += (WEB / "looks.js").read_text() + "\n" + (WEB / "world.js").read_text() + "\n"
     program += (mux / "build/mp4-muxer.js").read_text() + "\n" + (HERE / "canvas.js").read_text()
     (OUT / "program.mjs").write_text(
         delivery
         + "\n" + (WEB / "art.js").read_text().replace("globalThis.BrekayArt =", "export const BrekayArt =")
+        + "\n" + (WEB / "realism.js").read_text().replace("globalThis.BrekayReal =", "export const BrekayReal =")
         + "\nexport {BrekayDelivery};\nexport const looks="
         + json.dumps(LOOKS)
         + ";\nexport const program="
@@ -69,6 +71,7 @@ def build():
                 "actors.js",
                 "art.js",
                 "toon.js",
+                "realism.js",
                 "orbit.js",
                 "looks.js",
                 "world.js",

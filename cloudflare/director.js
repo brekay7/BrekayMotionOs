@@ -241,6 +241,9 @@ globalThis.BrekayDirector = (() => {
         to: art?.after,
         layers: art ? [art.left, art.hero, art.right] : undefined,
         light: art?.light,
+        weather: ["real-street", "real-medan"].includes(job.style)
+          ? BrekayReal.atmosphere(scenes, i, job.weather)
+          : undefined,
         cast: people.map((p) => p.name),
         events,
         voice,
@@ -284,5 +287,28 @@ globalThis.BrekayDirector = (() => {
       )
       .join("\n");
   }
-  return { profiles, plan, subtitles };
+  function realism(job) {
+    if (!job.style.startsWith("real-")) throw Error("Pilih Realism Cartoon.");
+    const { topic, seconds, sourceLook, shots, sources, attribution } = plan(job, "A4");
+    const device = BrekayReal.parts[sourceLook];
+    return {
+      skill: "realism-cartoon",
+      revision: "6221b2a7042e0ef79b10a6ab05cfce71598d02e5",
+      topic,
+      seconds,
+      sourceLook,
+      sources,
+      attribution,
+      components: device,
+      shots: shots.map(({ time, cast, weather, events, voice, source }) => ({
+        time,
+        cast: device ? [] : cast,
+        weather,
+        events: device ? [] : events,
+        voice,
+        source,
+      })),
+    };
+  }
+  return { profiles, plan, subtitles, realism };
 })();

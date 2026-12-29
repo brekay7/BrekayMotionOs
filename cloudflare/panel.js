@@ -68,6 +68,10 @@ const isDialogue = () => narrator.value === "cast";
 const pace = $("#pace");
 const register = $("#register");
 const production = $("#production");
+const weather = $("#weather");
+for (const mood of BrekayReal.weather) weather.add(new Option(mood[0].toUpperCase() + mood.slice(1), mood));
+const outdoor = () => ["real-street", "real-medan"].includes(look.value);
+weather.onchange = () => showScene();
 function productionInfo() {
   $("#production-info").textContent = {
     research:
@@ -321,7 +325,16 @@ $("#casting").onchange = () => {
   showScene();
 };
 $("#lead").onchange = () => showScene();
-const shopDemo = () => BrekayLooks[look.value]?.[2] === "toon" && targetSeconds() === 15 && fills();
+const realExample = () => look.value.startsWith("real-");
+const demoSubject = () =>
+  ({
+    "real-street": "Dua teman berjalan mencari kopi saat gerimis",
+    "real-medan": "Dua teman naik angkot di pusat kota Medan",
+    "real-laptop": "Cara kerja bagian dalam laptop",
+    "real-pc": "Bagaimana komponen PC bekerja sama?",
+  })[look.value];
+const shopDemo = () =>
+  !realExample() && BrekayLooks[look.value]?.[2] === "toon" && targetSeconds() === 15 && fills();
 const shopTopic = "Dua teman berjalan ke warung dan salah minum kuah bakso";
 const shopSets = ["gang", "warung", "warung", "warung", "warung"];
 function example() {
@@ -361,13 +374,35 @@ function example() {
         ["Mau foto ulang?", "Nggak, yang ini aja."],
         ["Padahal tadinya mau pulang.", "Untung kita neduh dulu!"],
       ];
+  if (realExample()) {
+    const device = BrekayReal.parts[look.value];
+    const samples = device
+      ? [
+          ["Ini bagian apa?", "Coba lihat lebih dekat."],
+          ["Kalau panas, gimana?", "Kipas mengalirkan udara."],
+          ["RAM buat apa?", "Menyimpan data sementara."],
+        ]
+      : look.value === "real-medan"
+        ? [
+            ["Yuk, jalan keliling Medan!", "Lihat angkotnya, deh!"],
+            ["Wah, ada menara jam!", "Sini, kita foto."],
+            ["Lho, angkotnya jalan!", "Ayo, kejar!"],
+          ]
+        : [
+            ["Yuk, jalan sebentar!", "Lho, mulai gerimis!"],
+            ["Aku buka payung, ya.", "Tuh, ada kedai kopi!"],
+            ["Hujannya udah reda!", "Kopinya belum datang!"],
+          ];
+    return samples.map(([a, b]) => lead + ": " + a + " | " + friend + ": " + b);
+  }
   return exchanges.map(([a, b]) => lead + ": " + a + " | " + friend + ": " + b);
 }
 $("#example").onclick = () => {
   $("#script").value = example()
     .slice(0, shopDemo() ? shopSets.length : Number(form.elements.seconds.value) / 5)
     .join("\n");
-  if (!$("#topic").value.trim()) $("#topic").value = shopDemo() ? shopTopic : "Pelangi setelah hujan";
+  if (!$("#topic").value.trim())
+    $("#topic").value = demoSubject() || (shopDemo() ? shopTopic : "Pelangi setelah hujan");
   editedScenes = [];
   directions(shopDemo() && production.value === "library" ? shopSets.map((set) => ({ set })) : []);
   showScene();
@@ -476,6 +511,7 @@ function productionNotes(job) {
     caption: hook + " " + (hook === first ? subject : first) + " #AnimasiIndonesia #CeritaPendek",
     gaya: styles[job.style],
     kamera: job.camera || "follow",
+    cuaca: job.weather,
     pemeran: [...new Set(tracks.flatMap((t) => t.people))].map((p) => ({
       ...p,
       voice: job.voiceMap?.[BrekayDelivery.actors.indexOf(p.name)] || job.voice,
@@ -512,6 +548,7 @@ function showScene() {
   const isDemo = !$("#topic").value.trim() && !lines.length;
   const shop = isDemo && shopDemo();
   if (shop) topic = shopTopic;
+  if (isDemo && realExample()) topic = demoSubject();
   const rows = lines.length
     ? lines
     : isDemo
@@ -528,6 +565,7 @@ function showScene() {
       ? "Durasi mengikuti ucapan tanpa tambahan dialog."
       : "Setiap adegan tetap 5 detik. Ucapan singkat bisa menyisakan jeda panjang.";
   $("#example").hidden = lines.length > 0;
+  if (isDemo && realExample() && !dialog) rows.splice(0, rows.length, topic, topic, topic);
   if (dialog && isDemo)
     rows.splice(
       0,
@@ -605,6 +643,7 @@ function showScene() {
     row.classList.toggle("without-voice", cue.hidden);
   });
   cast = {
+    weather: outdoor() ? weather.value : undefined,
     camera: $("#camera").value,
     plan: BrekayCast.plan(preview, $("#casting").value),
     lead: BrekayCast.actors[Number($("#lead").value)],
@@ -641,6 +680,10 @@ function showScene() {
   }
   const toon = BrekayLooks[look.value][2] === "toon";
   board.hidden = false;
+  $("#real-weather").hidden = !outdoor();
+  $("#example").hidden = !!lines.length || (realExample() && targetSeconds() !== 15);
+  $("#lead").disabled ||= !!BrekayReal.parts[look.value];
+  $("#casting").disabled = !!BrekayReal.parts[look.value];
   $("#toon-tip").hidden = !toon;
   $("#camera-control").hidden = !toon;
   if (toon) {
@@ -675,12 +718,24 @@ function showScene() {
   start = performance.now();
   $("#script").rows = Number(form.elements.seconds.value) > 30 ? 9 : 5;
   const first = preview[0].turns?.[0];
-  hold = first ? (first.startMs + first.voiceMs * 0.42) / 1000 : 1;
+  hold = BrekayReal.parts[look.value]
+    ? BrekayDelivery.duration(preview) / 48
+    : first
+      ? (first.startMs + first.voiceMs * 0.42) / 1000
+      : 1;
   paint(hold);
   if (!isDemo && production.value !== "library")
     $("#look-detail").textContent = preview.some((s) => s.art && s.art.after)
       ? "Latar dari hasil render. Latar mengikuti naskah dan gaya."
       : "Pratinjau sementara. AI membuat latar otomatis saat produksi.";
+  if (BrekayReal.parts[look.value])
+    $("#look-detail").textContent =
+      "Tujuh komponen terurai dan dirakit kembali. Dialog dan narasi terdengar di luar layar.";
+  if (outdoor())
+    $("#look-detail").textContent =
+      (look.value === "real-medan"
+        ? "Alun-alun bergaya Medan dengan angkot. "
+        : "Kota, kedai dan kereta bergerak. ") + "Cuaca mengikuti naskah atau pilihanmu.";
   if (!board.hidden) {
     const current = preview;
     const selected = look.value;
@@ -708,7 +763,11 @@ function paint(time) {
     selected.setAttribute("aria-current", "step");
   }
   const place = BrekayWorld.plateName(look.value, preview[i]);
-  const setting = preview[i].art?.title || BrekayDelivery.sets[place]?.[1] || shotLabels[preview[i].shot];
+  const setting = outdoor()
+    ? BrekayReal.atmosphere(preview, i, weather.value)
+    : BrekayReal.parts[look.value]
+      ? styles[look.value]
+      : preview[i].art?.title || BrekayDelivery.sets[place]?.[1] || shotLabels[preview[i].shot];
   const track = BrekayLooks[look.value][2] === "toon" && BrekayToon.direct(preview, cast)[i];
   const beat = track && track.beats.find((beat) => t < (beat.until * (preview[i].frames || 120)) / 24);
   const movement = beat && track.people.length ? " · " + BrekayDelivery.motions[beat.move] : "";
@@ -894,6 +953,15 @@ function card(job) {
         if (kit.open) review();
       };
       pick.onchange = review;
+      if (job.style.startsWith("real-")) {
+        const native = get(".kit .native");
+        native.hidden = false;
+        native.onclick = () =>
+          downloadAsset(
+            new Blob([JSON.stringify(BrekayDirector.realism(job), null, 2)], { type: "application/json" }),
+            "Brekay-Realism.json",
+          );
+      }
       get(".kit .srt").onclick = () => {
         const board = BrekayDirector.plan(job, pick.value);
         downloadAsset(
@@ -931,6 +999,7 @@ function card(job) {
     $("#lead").value = job.lead || 0;
     editedScenes = job.scenes || [];
     $("#camera").value = job.camera || "follow";
+    weather.value = job.weather || "";
     choose(job.style);
     directions(editedScenes);
     showScene();
@@ -992,6 +1061,7 @@ form.onsubmit = async (event) => {
     topic: $("#topic").value.trim(),
     production: production.value,
     style: values.style,
+    weather: (outdoor() && weather.value) || undefined,
     camera: BrekayLooks[values.style][2] === "toon" ? $("#camera").value : undefined,
     voice: narrator.value,
     register: register.value,
