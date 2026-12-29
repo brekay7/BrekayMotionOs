@@ -82,10 +82,13 @@
   let frames,
     drawing = false;
   function demo(text) {
-    return BrekayWorld.plan(
+    const scenes = BrekayWorld.plan(
       text,
       Array.from({ length: 6 }, (_, n) => ({ text: n === 0 ? text : "" })),
     );
+    if (BrekayLooks[currentStyle]?.[2] === "toon")
+      BrekayWorld.prepare(currentStyle, scenes).then(scheduleWorld).catch(console.warn);
+    return scenes;
   }
   function animateWorld() {
     drawing = false;
@@ -382,7 +385,12 @@
       const ctx = canvas.getContext("2d");
       const shot = subjects[j % subjects.length];
       ctx.setTransform(0.35, 0, 0, 0.35, 0, -147);
-      BrekayWorld.draw(ctx, id, [{ shot, text: styles[id], seed: 43, change: 1 }], 0, 2.8, "bg");
+      if (BrekayLooks[id][2] === "toon") {
+        const scenes = BrekayWorld.plan("", [{ text: ["Senja", "Kampung", "Kota"][j] }]);
+        BrekayWorld.prepare(id, scenes)
+          .then(() => BrekayWorld.draw(ctx, id, scenes, 0, 2.8, "bg"))
+          .catch(console.warn);
+      } else BrekayWorld.draw(ctx, id, [{ shot, text: styles[id], seed: 43, change: 1 }], 0, 2.8, "bg");
     });
     return keys[0];
   }

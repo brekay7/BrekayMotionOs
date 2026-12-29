@@ -184,12 +184,17 @@ function suggestion(i, text) {
   return prev && prev.text === text ? prev.suggested : undefined;
 }
 function directionValues() {
-  return [...document.querySelectorAll(".direction")].map((row) => ({
-    shot: row.children[1].value,
-    people: Number(row.children[2].value),
-    tone: row.children[3].value,
-    replyTone: row.children[4].value,
-  }));
+  return [...document.querySelectorAll(".direction")].map((row) => {
+    const value = row.children[1].value;
+    const set = value.startsWith("set:") ? value.slice(4) : undefined;
+    return {
+      shot: set ? BrekayDelivery.sets[set][0] : value,
+      set,
+      people: Number(row.children[2].value),
+      tone: row.children[3].value,
+      replyTone: row.children[4].value,
+    };
+  });
 }
 function seek(i, reply = false) {
   if (!preview[i]) return;
@@ -202,7 +207,9 @@ function seek(i, reply = false) {
 function directions(saved) {
   const count = $("#script").value.trim() ? editorRows() : 0;
   const group = $("#directions");
-  if (!saved && count === group.children.length) return;
+  const toon = BrekayLooks[look.value]?.[2] === "toon";
+  if (!saved && count === group.children.length && group.dataset.toon === String(toon)) return;
+  group.dataset.toon = String(toon);
   const current = directionValues();
   group.replaceChildren();
   for (let i = 0; i < count; i++) {
@@ -217,10 +224,18 @@ function directions(saved) {
     shot.ariaLabel = "Latar adegan " + (i + 1);
     people.ariaLabel = "Pemeran adegan " + (i + 1);
     shot.add(new Option("Latar otomatis", ""));
+    if (toon) {
+      const sets = document.createElement("optgroup");
+      sets.label = "Kisalora 2.5D";
+      for (const [key, [, name]] of Object.entries(BrekayDelivery.sets))
+        sets.append(new Option(name, "set:" + key));
+      shot.append(sets);
+    }
     for (const k of BrekayWorld.shots) shot.add(new Option(shotLabels[k], k));
     people.add(new Option("Otomatis", -1));
     for (let n = 0; n <= 5; n++) people.add(new Option(n ? n + " orang" : "Tanpa tokoh", n));
-    shot.value = saved ? saved[i]?.override || saved[i]?.shot || "" : current[i]?.shot || "";
+    const choice = saved ? saved[i] : current[i];
+    shot.value = toon && choice?.set ? "set:" + choice.set : choice?.override || choice?.shot || "";
     people.value = String(
       saved ? (saved[i]?.castCount ?? saved[i]?.people ?? -1) : (current[i]?.people ?? -1),
     );
@@ -339,6 +354,7 @@ function showScene() {
   const entries = Array.from({ length: count }, (_, i) => ({
     text: rows[i] || "",
     override: settings[i]?.shot,
+    set: settings[i]?.set,
     tone: settings[i]?.tone,
     suggested: suggestion(i, rows[i]),
     castCount: settings[i]?.people >= 0 ? settings[i].people : undefined,
@@ -423,7 +439,9 @@ function showScene() {
       }
     });
   }
-  $("#look-name").textContent = styles[look.value];
+  $("#look-name").textContent = BrekayLooks[look.value][2] === "toon"
+    ? "Kisalora · " + styles[look.value]
+    : styles[look.value];
   $("#look-detail").textContent = isDemo
     ? "Contoh adegan pelangi. Isi topik untuk mengganti latar."
     : lines.length
@@ -434,6 +452,15 @@ function showScene() {
   const first = preview[0].turns?.[0];
   hold = first ? (first.startMs + first.voiceMs * 0.42) / 1000 : 1;
   paint(hold);
+  if (BrekayLooks[look.value][2] === "toon") {
+    const current = preview;
+    const selected = look.value;
+    BrekayWorld.prepare(selected, current).then(() => {
+      if (preview === current && selected === look.value) paint(hold);
+    }).catch(() => {
+      if (preview === current) $("#look-detail").textContent = "Latar belum termuat. Pilih ulang gaya untuk mencoba lagi.";
+    });
+  }
 }
 function paint(time) {
   const frame = (time * BrekayDelivery.fps) % BrekayDelivery.duration(preview);
@@ -444,9 +471,11 @@ function paint(time) {
     $("#directions [aria-current]")?.removeAttribute("aria-current");
     selected.setAttribute("aria-current", "step");
   }
+  const place = BrekayWorld.plateName(look.value, preview[i]);
+  const setting = BrekayDelivery.sets[place]?.[1] || shotLabels[preview[i].shot];
   const info = turn
-    ? shotLabels[preview[i].shot] + " · " + turn.speaker + " · " + cues[turn.emotion][0]
-    : shotLabels[preview[i].shot] +
+    ? setting + " · " + turn.speaker + " · " + cues[turn.emotion][0]
+    : setting +
       " · " +
       (cast.plan[i].amount ? cast.plan[i].amount + " pemeran" : "Tanpa tokoh") +
       (cast.plan[i].emotion ? " · " + cues[cast.plan[i].emotion][0] : "");
@@ -592,8 +621,9 @@ function card(job) {
     $("#casting").value = job.casting || "auto";
     $("#lead").value = job.lead || 0;
     editedScenes = job.scenes || [];
-    directions(editedScenes);
     choose(job.style);
+    directions(editedScenes);
+    showScene();
     (job.scenes ? $("#script") : $("#topic")).focus();
   };
   get(".remove").disabled = running;

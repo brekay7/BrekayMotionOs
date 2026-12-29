@@ -12,3 +12,6 @@ outputs/
 motionos/web/assets/tmp*/
 *.pem
 *.key
+
+# Local installation from the upstream author
+/.agents/skills/animation-2-5d

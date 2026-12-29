@@ -1,5 +1,19 @@
 // Same direction in the form, in the Worker, and in Browser Run.
 const BrekayDelivery = (() => {
+  // Map a selected set to its action cue so the actor rig and the weather agree.
+  const sets = {
+    pagi: ["village", "Kampung pagi"],
+    gang: ["walk", "Gang kampung"],
+    senja: ["sunset", "Kampung senja"],
+    gerimis: ["rain", "Kampung gerimis"],
+    malam: ["night", "Kampung malam"],
+    rumah: ["desk", "Ruang tamu"],
+    kota: ["city", "Jalan kota"],
+    warung: ["coffee", "Warung kopi"],
+    sore: ["sunset", "Kota senja"],
+    hujan: ["rain", "Kota hujan"],
+    neon: ["night", "Kota malam"],
+  };
   const voices = {
     F2: "Nara",
     M4: "Arga",
@@ -323,6 +337,7 @@ const BrekayDelivery = (() => {
   }
   return {
     fps,
+    sets,
     maxFrames,
     bounds,
     fitTimeline,

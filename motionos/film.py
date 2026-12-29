@@ -74,6 +74,9 @@ def frames_key(scene, cues):
             for part in ("animation/world.mjs", "motionos/lookbook.py", "motionos/web/looks.js", "motionos/web/world.js", "motionos/web/actors.js"):
                 key.update((ROOT / part).read_bytes())
 
+        if scene["style"].startswith("kis-"):
+            for asset in sorted((ROOT / "motionos/web/assets").glob("kis-*.webp")):
+                key.update(asset.read_bytes())
         if scene["style"] in STAGES:
             key.update((ROOT / "motionos/styles.py").read_bytes())
         if scene["style"] in ("threejs", "blender"):

@@ -108,12 +108,192 @@ globalThis.BrekayWorld = (() => {
     market: ["city", "desk", "circuit"],
     circuit: ["desk", "city", "market"],
   };
+  // Independently rendered photographs of the 3D sets. Camera, weather, actors
+  // and subtitles are composited at frame time, including during random seeks.
+  const plates = new Map(), pending = new Map();
+  const plateFor = {
+    village: "pagi", walk: "gang", sunset: "senja", desk: "rumah", city: "kota",
+    road: "kota", coffee: "warung", market: "warung", storm: "hujan", rain: "hujan",
+    sky: "pagi", night: "malam", moon: "malam", rainbow: "gang",
+  };
+  const specific = new Set("island volcano canyon sprout eye drop optics scatter ice space undersea sea growth mountain forest cell circuit flight".split(" "));
+  function location(scene, previous) {
+    const { shot, override, text } = scene;
+    if (override) return scene.set || plateFor[override] || null;
+    if (shot === "rain" || shot === "storm")
+      return ["pagi", "gang", "gerimis", "malam"].includes(previous) ? "gerimis" : "hujan";
+    if (shot === "sunset") return "senja";
+    if (shot === "night" || shot === "moon")
+      return /kota|jalan raya|toko/i.test(text) || ["kota", "warung", "neon"].includes(previous) ? "neon" : "malam";
+    if (/\b(di rumah|ruang tamu|di kamar|di dapur|masuk rumah|di dalam rumah)\b/i.test(text)) return "rumah";
+    if (/\b(warung|gerobak|kedai|ngopi)\b/i.test(text)) return "warung";
+    if (specific.has(shot)) return null;
+    if (shot === "sound" || (scene.turns && !classify(text) && previous && shot === scene.lastShot))
+      return previous || "pagi";
+    return plateFor[shot] || previous || "pagi";
+  }
+  function plateName(style, scene) {
+    if (looks[style]?.[2] !== "toon") return null;
+    let name = scene.plate === undefined ? plateFor[scene.shot] : scene.plate;
+    if (scene.override) return name;
+    if (style === "kis-kota") {
+      if (name === "malam") return "neon";
+      if (name === "senja") return "sore";
+      if (name === "gerimis") return "hujan";
+      if (!["hujan", "warung", "neon"].includes(name)) return "kota";
+    }
+    if (style === "kis-kampung") {
+      if (name === "neon") return "malam";
+      if (name === "hujan") return "gerimis";
+      if (!["gerimis", "malam", "senja", "gang"].includes(name)) return "pagi";
+    }
+    return name;
+  }
+  function needed(style, scenes) {
+    return [...new Set(scenes.map((s) => plateName(style, s)).filter(Boolean))];
+  }
+  async function fetchImage(path) {
+    const image = new Image();
+    image.src = path;
+    await image.decode();
+    return image;
+  }
+  async function prepare(style, scenes, read = fetchImage) {
+    await Promise.all(needed(style, scenes).map((name) => {
+      if (plates.has(name)) return;
+      if (!pending.has(name)) {
+        const promise = read("/assets/kis-" + name + ".webp")
+          .then((image) => plates.set(name, image))
+          .finally(() => pending.delete(name));
+        pending.set(name, promise);
+      }
+      return pending.get(name);
+    }));
+  }
+  // Keep complete short phrases on screen. Estimate each word's share of the
+  // measured voice window using length and punctuation, with a brief lead-in.
+  function popCaption(c, scene, t, duration) {
+    const turn = scene.turns?.length ? BrekayCast.turnAt(scene, t) : null;
+    const words = (turn?.text || scene.text).trim().toUpperCase().split(/\s+/);
+    if (!words[0]) return;
+    const seconds = (turn?.voiceMs || scene.voiceMs) / 1000 || duration;
+    const weights = words.map((w) => 2 + min(10, w.length) + (/[,.!?]$/.test(w) ? 2 : 0));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const now = (turn?.elapsed ?? t) + 0.035;
+    const cursor = clamp(now / seconds) * total;
+    let first = 0, begin = 0;
+    while (first < words.length - 1 && begin + weights[first] < cursor) begin += weights[first++];
+    // Balance the final two groups so the last caption never flashes a lone word.
+    const tail = words.length % 4 === 1 && words.length > 4 ? words.length - 5 : words.length;
+    const group = first < tail ? Math.floor(first / 4) * 4 : first < tail + 3 ? tail : tail + 3;
+    const phrase = words.slice(group, group + (group === tail ? 3 : 4));
+    let split = phrase.length;
+    if (phrase.length === 2 && phrase.join(" ").length > 13) split = 1;
+    if (phrase.length >= 3) split = phrase.length === 3 && phrase[0].length > phrase[2].length ? 1 : 2;
+    const rows = [phrase.slice(0, split), phrase.slice(split)].filter((row) => row.length);
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    c.font = "800 69px Jakarta, sans-serif";
+    const width = max(...rows.map((r) => c.measureText(r.join(" ")).width));
+    const zoom = min(1, 595 / max(1, width));
+    c.translate(360, 1018);
+    c.scale(zoom, zoom);
+    let index = group;
+    rows.forEach((row, n) => {
+      const widths = row.map((word) => c.measureText(word).width);
+      const span = widths.reduce((a, b) => a + b) + 22 * (row.length - 1);
+      let x = -span / 2;
+      row.forEach((word, j) => {
+        c.save();
+        c.translate(x + widths[j] / 2, (n - (rows.length - 1) / 2) * 79);
+        const active = index++ === first;
+        const pop = active ? 1 + 0.065 * sin(PI * clamp((now - begin * seconds / total) / 0.18)) : 1;
+        c.scale(pop, pop);
+        c.strokeStyle = "#170f21";
+        c.lineWidth = 14;
+        c.strokeText(word, 0, 5);
+        c.strokeText(word, 0, 0);
+        c.fillStyle = active ? "#ffdb35" : "#fffdf4";
+        c.fillText(word, 0, 0);
+        c.restore();
+        x += widths[j] + 22;
+      });
+    });
+    c.restore();
+  }
+  function drawPlate(c, image, name, scene, i, t, T, u, cast) {
+    const wet = name === "hujan" || name === "gerimis";
+    const dark = ["neon", "malam"].includes(name);
+    const travel = i % 2 ? 1 - smooth(u) : smooth(u);
+    const turn = scene.turns?.length ? BrekayCast.turnAt(scene, t) : null;
+    const push = i % 3 === 1 ? 0.13 : 0;
+    const zoom = 1.085 + travel * 0.09 + push;
+    const slide = (travel - 0.5) * 52;
+    c.save();
+    c.translate(360 + slide, 800 + sin(T * 1.6) * 4);
+    c.scale(zoom, zoom);
+    c.drawImage(image, -360, -800, 720, 1280);
+    c.restore();
+    c.save();
+    if (scene.shot === "rainbow") {
+      c.globalAlpha = 0.57;
+      c.lineWidth = 13;
+      ["#fc6759", "#ffb345", "#ffe447", "#73d765", "#47bdff", "#996de9"].forEach((color, j) => {
+        c.strokeStyle = color;
+        c.beginPath();
+        c.arc(360 + slide, 599, 454 - 12 * j, PI, 2 * PI);
+        c.stroke();
+      });
+    }
+    c.globalAlpha = 1;
+    if (cast) {
+      BrekayCast.render(c, cast.plan, i, t, cast.lead, false, null, {
+        push, slide, dark, wet, travel, focus: turn?.speaker,
+      });
+    }
+    if (wet) {
+      c.strokeStyle = "#deeeff83";
+      c.lineWidth = 2;
+      c.beginPath();
+      for (let j = 0; j < 150; j++) {
+        const y = (noise(j + 84) * 1340 + T * (750 + 840 * noise(j))) % 1340 - 36;
+        const x = (noise(j + 1) * 980 - y * 0.15 + 980) % 980;
+        const length = 12 + noise(j + 8) * 27;
+        c.moveTo(x, y);
+        c.lineTo(x - length * 0.15, y + length);
+      }
+      c.stroke();
+      if (scene.shot === "storm") {
+        c.fillStyle = "rgba(237,247,255," + 0.36 * max(0, 1 - Math.abs(t - 0.54) * 10) + ")";
+        c.fillRect(0, 0, 720, 1280);
+      }
+    } else {
+      // Foreground motes move faster than the camera. The ground remains fixed.
+      c.fillStyle = dark ? "#ffda77" : "#fff5ce";
+      for (let j = 0; j < 31; j++) {
+        c.globalAlpha = (dark ? 0.45 : 0.22) * (1 + sin(T * 2 + j * 4));
+        c.beginPath();
+        c.arc((noise(j + 51) * 860 + 2 * slide + 32 * T + 860) % 860 - 70,
+          1100 - (noise(j) * 1150 + T * 38) % 1150, 1 + noise(j + 4) * 4, 0, TAU);
+        c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    const shade = c.createLinearGradient(0, 880, 0, 1280);
+    shade.addColorStop(0, "#1b102500");
+    shade.addColorStop(1, "#150d2480");
+    c.fillStyle = shade;
+    c.fillRect(0, 880, 720, 400);
+    c.restore();
+  }
   function plan(topic, scenes) {
     const key = classify(topic) || classify(scenes.map((x) => x.text).join(" ")) || "";
     const seq = sequences[key] || [key];
     const seed = [...topic].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 10007, 0);
     const previous = [];
-    let elapsedFrames = 0;
+    let elapsedFrames = 0, plate;
     return scenes.map((s, i) => {
       const direct = classify(s.text);
       let shot = direct || (shots.includes(s.shot) ? s.shot : seq[i % seq.length]);
@@ -163,7 +343,8 @@ globalThis.BrekayWorld = (() => {
       const change = /turun|menurun|jatuh|berkurang|merosot|tenggelam/i.test(s.text) ? -1 : 1;
       const startFrame = elapsedFrames;
       elapsedFrames += s.frames || 120;
-      return { ...s, shot, topic, seed, key, change, startFrame };
+      plate = location({ ...s, shot, lastShot: previous.at(-2) }, plate);
+      return { ...s, shot, topic, seed, key, change, startFrame, plate };
     });
   }
   function draw(c, style, scenes, i, t, mode = "full", cast = null) {
@@ -180,6 +361,14 @@ globalThis.BrekayWorld = (() => {
       T = (scene.startFrame ?? 120 * i) / 24 + t,
       n = scenes.length,
       progress = (i + u) / n;
+    if (kind === "toon") {
+      const name = plateName(style, scene);
+      if (plates.has(name)) {
+        drawPlate(c, plates.get(name), name, scene, i, t, T, u, cast);
+        if (mode !== "bg") popCaption(c, scene, t, duration);
+        return;
+      }
+    }
     const isSky = [
       "sky",
       "sunset",
@@ -1314,6 +1503,11 @@ globalThis.BrekayWorld = (() => {
       c.restore();
       return;
     }
+    if (kind === "toon") {
+      c.restore();
+      popCaption(c, scene, t, duration);
+      return;
+    }
     const face = font === "serif" ? "Georgia, serif" : font === "mono" ? "monospace" : "Jakarta, sans-serif";
     const left = ["news", "journal", "terminal", "brutal", "type", "timeline", "market", "poster"].includes(
       kind,
@@ -1407,5 +1601,5 @@ globalThis.BrekayWorld = (() => {
     }
     c.restore();
   }
-  return { looks, draw, plan, shots };
+  return { looks, draw, plan, shots, plateName, prepare, needed };
 })();

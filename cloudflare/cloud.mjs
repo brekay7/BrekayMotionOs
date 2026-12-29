@@ -114,6 +114,12 @@ export function parseClip(value) {
           if (!validTone(dir.tone)) return null;
           if (dir.tone !== "auto") result.scenes[i].tone = dir.tone;
         }
+        if (dir.set !== undefined) {
+          if (looks[value.style][2] !== "toon" || typeof dir.set !== "string" ||
+              !Object.hasOwn(BrekayDelivery.sets, dir.set) || BrekayDelivery.sets[dir.set][0] !== dir.shot)
+            return null;
+          result.scenes[i].set = dir.set;
+        }
         if (dir.shot) result.scenes[i].override = dir.shot;
         if (dir.people >= 0) result.scenes[i].castCount = dir.people;
       }
@@ -133,6 +139,13 @@ function relaxed(job) {
 }
 
 function speakingStyle(job) {
+  const direction = looks[job.style]?.[2] === "toon"
+    ? "Buat adegan kartun pendek. Mulai dari tindakan yang langsung terlihat. Pertahankan lokasi antarbalasan, pindah saat tokoh benar-benar berpindah. Untuk cerita lucu, tutup dengan kejutan singkat yang menjawab pembuka. "
+    : "";
+  return direction + register(job);
+}
+
+function register(job) {
   if (!relaxed(job))
     return "Gunakan bahasa Indonesia baku, sopan dan lugas. Pertahankan sapaan formal secara konsisten.";
   if (job.voice !== "cast")
@@ -752,9 +765,25 @@ export async function runCloud(ctx, env) {
           delete job.voiceScene;
           await save("render");
         }
+        // Browser Run has no studio cookie. Only send the rendered plates
+        // for these scenes and only from our own static asset bundle.
+        let plates;
+        if (looks[job.style][2] === "toon") {
+          const names = await evaluate(
+            "BrekayWorld.needed(" + JSON.stringify(job.style) + ",BrekayWorld.plan(" +
+            JSON.stringify(job.topic) + "," + JSON.stringify(scenes) + "))",
+          );
+          plates = {};
+          for (const name of names) {
+            const path = "/assets/kis-" + name + ".webp";
+            if (files[path]?.[0] !== "image/webp") throw new Error("plate");
+            plates[path] = files[path][1];
+          }
+        }
         const args = [
           {
             scenes,
+            plates,
             style: job.style,
             topic: job.topic,
             casting: job.casting,

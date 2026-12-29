@@ -10,9 +10,17 @@ Studio web untuk membuat video vertikal 30 detik dengan narasi AI bahasa Indones
 
 [Akses cadangan](https://brekay-motionos.gmbrekay.workers.dev/cloud) · [Panduan deployment Cloudflare](cloudflare/README.md)
 
+## Kisalora 2.5D
+
+Di [Render Cloud](https://brekaymotion.web.id/cloud), pilih **Gaya visual → Kisalora 2.5D**. Gunakan **Ikuti cerita** untuk menyesuaikan latar secara otomatis. **Gang kampung** dan **Jalan kota** mempertahankan suasana lokasi saat cuaca berubah. Untuk menentukan latar sendiri, buka naskah, lalu pilih salah satu dari 11 latar Kisalora di baris adegan. Pilihan per adegan didahulukan.
+
+Render Cloud menggabungkan hasil render latar 3D dengan karakter Brekay, gerak kamera, bayangan, cuaca, dan teks pendek. Sorotan kata mengikuti perkiraan waktu baca dalam durasi setiap ucapan. Adegan khusus seperti dasar laut dan tata surya tetap memakai ilustrasi Brekay dalam mode otomatis. Studio utama memakai latar yang sama dengan tata letak dan takarir studio.
+
+Latar dibuat menggunakan [Kisalora Animation](https://github.com/fxrnands/kisalora-animation/tree/31058025e978e15cd9c5fcf877bc8aa0b2926669). Hanya gambar hasil render yang disertakan sesuai [lisensi Kisalora](https://github.com/fxrnands/kisalora-animation/blob/31058025e978e15cd9c5fcf877bc8aa0b2926669/LICENSE). Pembuatan set baru memerlukan instalasi privat skill `animation-2-5d` dari repositori pembuatnya. Dashboard dapat dijalankan tanpa instalasi tersebut.
+
 ## Mengarahkan adegan
 
-1. Pilih koleksi dan gaya. Studio utama memiliki 53 gaya berlatar dinamis dan delapan gaya klasik. Tekan **SFX** di pemutar untuk mendengar contoh efek suara. Tombol itu hanya mengatur pratinjau.
+1. Pilih koleksi dan gaya. Studio utama memiliki 56 gaya berlatar dinamis dan delapan gaya klasik. Tekan **SFX** di pemutar untuk mendengar contoh efek suara. Tombol itu hanya mengatur pratinjau.
 2. Pilih karakter dan narator. Di **Voice Studio → Emosi dan ekspresi**, pilih **Otomatis** untuk menyesuaikan intonasi, tempo, mimik, dan gerak dari kata kunci, tanda baca, serta posisi adegan. Pilihan manual mencakup Netral, Penasaran, Ceria, Antusias, Takjub, Tenang, Serius, dan Sedih.
 3. Aktifkan **Tinjau naskah dulu** untuk mendengar setiap kalimat, mengatur emosi per adegan atau memadukan gaya. Pilih **Ikuti video** agar adegan ikut berubah saat gaya utama diganti. Saat disimpan, pilihan emosi otomatis dicatat sebagai arahan spesifik agar bisa dipakai lagi. Pilih **Otomatis** kembali untuk menghitung ulang setelah menyunting teks.
 4. Render versi baru dan tinjau pelafalan, takarir, serta fakta. Unduh MP4 atau masing-masing trek dari **Proyek saya**.
@@ -53,7 +61,7 @@ Server menyimpan koleksi di `outputs/.studio/characters.json` setelah ada peruba
 Di panel Codex, pilih **+ → Desktop**. Buka Chrome di komputer Cloud dan ketik `http://127.0.0.1:3000/`. Alamat ini hanya dapat dijangkau dari komputer Cloud tersebut. Jika server sudah berhenti, buka pengelola berkas Cloud, masuk ke `/workspace`, lalu klik dua kali **Brekay MotionOS.desktop**. Pintasan menjalankan server lokal sesuai kebutuhan tanpa mengaktifkan akses jaringan luar. Selama mesin Cloud aktif, penulisan naskah, sintesis lokal dan render berlangsung di mesin yang sama. Produksi sehari-hari cukup melalui peramban.
 
 1. **Studio** — ganti topik contoh atau gunakan **Acak ide**. Tambahkan hingga enam baris fakta di **Tambah catatan**. Setiap baris dapat memuat sampai 500 karakter.
-2. **Gaya visual** — pilih koleksi, lalu pilih kartu gaya. Klik putar untuk melihat perkiraan gerak dari topik. Pada 53 gaya dinamis, latar mengikuti setiap kalimat naskah saat dirender. Delapan gaya klasik tetap menggunakan ilustrasi tematik.
+2. **Gaya visual** — pilih koleksi, lalu pilih kartu gaya. Klik putar untuk melihat perkiraan gerak dari topik. Pada 56 gaya dinamis, latar mengikuti setiap kalimat naskah saat dirender. Delapan gaya klasik tetap menggunakan ilustrasi tematik.
 3. **Generate video** — menghasilkan satu video vertikal 30 detik. Aktifkan **Tinjau naskah dulu** untuk membuat enam adegan yang bisa disunting sebelum render. Draf dapat disimpan sebagai versi tersendiri. Topik Bulan dan langit biru bawaan memakai naskah yang telah disunting jika kolom catatan kosong. Topik lain memakai Qwen3 lokal.
 4. **Antrean** — periksa tahap produksi, batalkan pekerjaan atau ulangi pekerjaan yang gagal. Proses berjalan satu per satu selama server dan mesin aktif. Menutup tab tidak membatalkan pekerjaan. Setelah mulai ulang, server melanjutkan antrean tunggu dan menandai produksi yang terputus agar dapat dicoba lagi.
 5. **Proyek saya** — cari versi, putar video per adegan dan unduh MP4, WAV, SRT atau JSON. Ubah judul dan narasi, lalu pilih **Render versi baru**. Judul terdiri dari 2–35 karakter. Tiap kalimat narasi berisi 3–15 kata, panjangnya 8–100 karakter dan diakhiri tanda baca. Pilih **Simpan draf baru** sebelum meninggalkan halaman jika ingin menyimpan edit tanpa merender.

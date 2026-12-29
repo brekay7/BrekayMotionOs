@@ -2,6 +2,7 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 import "../motionos/web/actors.js";
 import "../motionos/web/looks.js";
 import "../motionos/web/world.js";
@@ -26,6 +27,12 @@ for await (const request of input) {
     }
     const cast = BrekayCast.plan(scenes, actor.show === "auto" ? "auto" : "solo");
     BrekayCast.render(ctx, cast, index, frame / 60, actor, true, textures.get(token));
-  } else BrekayWorld.draw(ctx, style, scenes, index, frame / 60, "bg");
+  } else {
+    if (BrekayLooks[style]?.[2] === "toon")
+      await BrekayWorld.prepare(style, [scenes[index]], (path) =>
+        loadImage(fileURLToPath(new URL("../motionos/web" + path, import.meta.url))),
+      );
+    BrekayWorld.draw(ctx, style, scenes, index, frame / 60, "bg");
+  }
   if (!process.stdout.write(canvas.data())) await once(process.stdout, "drain");
 }

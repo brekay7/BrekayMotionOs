@@ -68,6 +68,7 @@ def build():
             )
         ),
         *sorted((WEB / "assets").glob("*.jpg")),
+        *sorted((WEB / "assets").glob("kis-*.webp")),
         *sorted((WEB / "assets").glob("[FM][1-5].mp3")),
         HERE / "delivery.js",
         HERE / "panel.html",
@@ -84,6 +85,7 @@ def build():
             ".svg": "image/svg+xml",
             ".woff2": "font/woff2",
             ".jpg": "image/jpeg",
+            ".webp": "image/webp",
             ".mp3": "audio/mpeg",
         }[src.suffix]
         data = src.read_bytes()
@@ -118,7 +120,7 @@ def build():
             data = subprocess.check_output(
                 ["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "24000", "-b:a", "48k", "-f", "mp3", "pipe:1"]
             )
-        compressed = src.suffix not in (".jpg", ".woff2", ".mp3")
+        compressed = src.suffix not in (".jpg", ".webp", ".woff2", ".mp3")
         if compressed:
             data = gzip.compress(data, mtime=0)
         files[path] = [mime, base64.b64encode(data).decode(), compressed]

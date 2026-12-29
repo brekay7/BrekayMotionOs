@@ -568,7 +568,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/studios.css",
             ):
                 return self.send_asset(WEB / (url[1:] or "index.html"))
-            if re.fullmatch("/assets/[a-zA-Z0-9-]+\\.(mp3|mp4|jpg|svg|woff2)", url):
+            if re.fullmatch("/assets/[a-zA-Z0-9-]+\\.(mp3|mp4|jpg|webp|svg|woff2)", url):
                 return self.send_asset(WEB / url[1:])
             m = re.fullmatch("/media/(" + REF + ")/([a-z0-9.-]+)", url)
             if m and m[2] in FILES:

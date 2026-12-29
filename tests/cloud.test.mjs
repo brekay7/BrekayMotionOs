@@ -1,6 +1,6 @@
 // Run after python cloudflare/build.py. No requests to Cloudflare or AI.
 import "../motionos/web/actors.js";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import "../motionos/web/looks.js";
 import "../motionos/web/world.js";
 import assert from "node:assert/strict";
@@ -186,7 +186,7 @@ test("all looks produce moving frames without a watermark or scene counter", () 
     text(value, ...args);
   };
   const styles = Object.keys(BrekayLooks);
-  assert.equal(styles.length, 53);
+  assert.equal(styles.length, 56);
   const story = BrekayWorld.plan("Petualangan", scenes);
   const cast = { plan: BrekayCast.plan(story), lead: BrekayCast.actors[1] };
   const seen = new Set();
@@ -872,4 +872,77 @@ test("location stays grounded across dialogue but can change on a spoken cue or 
     BrekayWorld.plan("Di hutan", shots).map((s) => s.shot),
     ["forest", "forest", "undersea", "night"],
   );
+});
+
+test("Kisalora only loads requested rendered sets and keeps camera, captions and weather seekable", async () => {
+  const directions = Object.entries(delivery.sets).map(([set, [shot]]) => ({ shot, set, people: 2 }));
+  const request = {
+    ...input,
+    style: "kis-story",
+    voice: "cast",
+    seconds: 60,
+    script: directions.map(() => "Nara: Eh, mau gorengan, nggak? | Arga: Mau, dong!"),
+    directions,
+  };
+  const job = parseClip(request);
+  const scenes = BrekayWorld.plan(job.topic, job.scenes);
+  assert.deepEqual(BrekayWorld.needed(job.style, scenes), Object.keys(delivery.sets));
+  assert.deepEqual(BrekayWorld.needed("orbit", scenes), []);
+  assert.equal(parseClip({ ...request, style: "orbit" }), null);
+  for (const set of ["../secret", "constructor", ["pagi"], "neon"]) {
+    const invalid = [{ ...directions[0], set }, ...directions.slice(1)];
+    assert.equal(parseClip({ ...request, directions: invalid }), null);
+  }
+  const loaded = [];
+  const read = async (path) => {
+    const [mime, b64, zipped] = files[path];
+    assert.equal(mime, "image/webp");
+    assert.equal(zipped, false);
+    const image = await loadImage(Buffer.from(b64, "base64"));
+    assert.equal(image.width, 720);
+    assert.equal(image.height, 1280);
+    loaded.push(path);
+    return image;
+  };
+  await BrekayWorld.prepare(job.style, [scenes[0], scenes[0]], read);
+  assert.deepEqual(loaded, ["/assets/kis-pagi.webp"]);
+  await BrekayWorld.prepare(job.style, scenes, read);
+  assert.equal(loaded.length, 11);
+  const canvas = createCanvas(108, 192);
+  const ctx = canvas.getContext("2d");
+  const cast = { plan: BrekayCast.plan(scenes) };
+  const caption = [];
+  const fill = ctx.fillText.bind(ctx);
+  ctx.fillText = (value, ...args) => {
+    caption.push([value, ctx.fillStyle]);
+    fill(value, ...args);
+  };
+  ctx.scale(0.15, 0.15);
+  function frame(i, t) {
+    caption.length = 0;
+    BrekayWorld.draw(ctx, job.style, scenes, i, t, "full", cast);
+    assert.equal(caption.filter(([, color]) => color === "#ffdb35").length, 1);
+    assert.doesNotMatch(caption.map(([word]) => word).join(" "), /NARA|ARGA|BREKAY/);
+    return canvas.toBuffer("image/png").toString("base64");
+  }
+  const stills = scenes.map((_, i) => frame(i, 0.25));
+  assert.equal(new Set(stills).size, 11);
+  assert.notEqual(frame(3, 1.15), stills[3]);
+  assert.equal(frame(3, 0.25), stills[3]);
+  assert.equal(caption.map(([word]) => word).join(" "), "EH, MAU GORENGAN, NGGAK?");
+  frame(3, scenes[3].turns[1].startMs / 1000 + 0.1);
+  assert.equal(caption.map(([word]) => word).join(" "), "MAU, DONG!");
+});
+
+test("Kisalora follows weather, preserves explicit shots and keeps specialist illustrations", () => {
+  const story = BrekayWorld.plan("Kampung", [
+    { text: "Di kampung itu." },
+    { text: "Hujan mulai turun." },
+    { text: "Akhirnya senja!" },
+    { text: "Kita pulang.", override: "desk" },
+    { text: "Galaksi.", override: "space" },
+  ]);
+  assert.deepEqual(BrekayWorld.needed("kis-story", story), ["pagi", "gerimis", "senja", "rumah"]);
+  assert.deepEqual(BrekayWorld.needed("kis-kota", story), ["kota", "hujan", "sore", "rumah"]);
+  assert.deepEqual(BrekayWorld.needed("kis-kampung", story), ["pagi", "gerimis", "senja", "rumah"]);
 });

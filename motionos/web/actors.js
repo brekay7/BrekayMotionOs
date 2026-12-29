@@ -286,7 +286,56 @@ globalThis.BrekayCast = (() => {
       face: { lift, slope, smile, tilt, eyes, mood, selected, turn, reaction, motion },
     };
   }
-  function draw(c, plan, i, t, j, p, local = false, torso = null) {
+  function draw(c, plan, i, t, j, p, local = false, torso = null, stage = null) {
+    const poseNow = pose(plan, i, t, j, p, local);
+    if (stage) {
+      // Keep the feet on the plane as the camera dollies. Widen the shot
+      // for a crowd, with the same left/right eyelines on every reply.
+      const { amount } = plan[i];
+      const pair = amount === 2;
+      const spread = pair ? 0.79 : 0.95;
+      const walk = poseNow.action === "walk";
+      const motion = stage.slide * (amount === 1 ? 0.68 : 0.16);
+      if (amount === 1) {
+        poseNow.x = 360 + motion + (walk ? (poseNow.x - 265) * 0.78 : 0);
+      } else {
+        poseNow.x = 360 + (poseNow.x - 360) * spread + motion;
+        if (pair && walk) poseNow.x -= poseNow.dir * (t / (plan[i].frames / 24 || 5)) * 86;
+      }
+      const focus = stage.focus === p.name;
+      const scale = [0, 1.08, 0.89, 0.69, 0.54, 0.42][amount];
+      poseNow.scale = scale * (1 + stage.travel * 0.045 + stage.push * (amount === 1 ? 1 : 0.45));
+      poseNow.y += 162 + 18 * stage.travel + 36 * stage.push;
+      if (stage.wet && amount <= 2) {
+        poseNow.action = "rain";
+        poseNow.gesture = 1;
+        if (pair) poseNow.x = 360 - poseNow.dir * 170 + motion;
+      }
+      if (focus && poseNow.face.turn?.active) {
+        const flash = pulse(poseNow.face.turn.elapsed, 0.02, 0.14, 0.42);
+        if (flash > 0 && ["excited", "amazed", "curious"].includes(poseNow.face.mood)) {
+          c.save();
+          c.translate(poseNow.x, poseNow.y - 522 * poseNow.scale);
+          c.scale(poseNow.scale, poseNow.scale);
+          c.lineCap = "round";
+          for (const angle of [-0.42, 0, 0.42]) {
+            c.save();
+            c.rotate(angle);
+            c.beginPath();
+            c.moveTo(0, -28);
+            c.lineTo(0, -28 - 48 * flash);
+            c.lineWidth = 18;
+            c.strokeStyle = "#241a2a";
+            c.stroke();
+            c.lineWidth = 9;
+            c.strokeStyle = "#ffda37";
+            c.stroke();
+            c.restore();
+          }
+          c.restore();
+        }
+      }
+    }
     const {
       x,
       y,
@@ -304,7 +353,7 @@ globalThis.BrekayCast = (() => {
       moving,
       opacity,
       face,
-    } = pose(plan, i, t, j, p, local);
+    } = poseNow;
     const ink = "#221e32",
       ivory = "#fff8ed",
       denim = "#303856",
@@ -324,7 +373,7 @@ globalThis.BrekayCast = (() => {
       c.stroke();
     }
     function limb(x, y, u, v, w, col) {
-      line(x, y, u, v, w + 7, ink);
+      line(x, y, u, v, w + (stage ? 11 : 7), ink);
       line(x, y, u, v, w, col);
       if (p.dimension === "3d") line(x - 4, y - 3, u - 4, v - 3, w * 0.48, "#ffffff26");
     }
@@ -333,7 +382,7 @@ globalThis.BrekayCast = (() => {
     c.lineCap = "round";
     c.lineJoin = "round";
     c.translate(x, y);
-    if (face.turn && face.selected) {
+    if (!stage && face.turn && face.selected) {
       c.save();
       c.globalAlpha *= 0.25 + 0.75 * face.reaction * face.motion.release;
       const radius = scale * 278;
@@ -344,7 +393,16 @@ globalThis.BrekayCast = (() => {
       c.restore();
     }
     c.scale(dir * scale, scale);
-    ball(0, 0, 126 - 20 * jump, 16, "#06051257");
+    if (stage) {
+      ball(0, -2, 143 - 20 * jump, 24, "#180b2726");
+      ball(0, -3, 110 - 20 * jump, 14, "#140f2638");
+      if (!stage.dark && !stage.wet) {
+        c.save();
+        c.rotate(-0.18);
+        ball(96, 0, 172, 22, "#351e2d21");
+        c.restore();
+      }
+    } else ball(0, 0, 126 - 20 * jump, 16, "#06051257");
     c.translate(-160, -538 - 70 * jump);
     const low = action === "low" ? gesture : 0;
     const m = face.motion;
@@ -387,10 +445,11 @@ globalThis.BrekayCast = (() => {
               ? 0.24
               : 0.05;
       const accent =
-        m && speak
+        m && speak && !(stage && (!active || plan[i].amount > 2))
           ? (active ? m.emphasis * 0.29 : m.attack * (face.mood === "curious" ? 0.84 : 0.41)) * moving
           : 0;
-      const a = 0.32 + lift * gesture + accent - sign * sin(beat) * gait * 0.44;
+      const swing = 0.32 + lift * gesture + accent - sign * sin(beat) * gait * 0.44;
+      const a = stage && !active ? min(0.51, swing) : swing;
       const b =
         a +
         gesture *
@@ -437,13 +496,21 @@ globalThis.BrekayCast = (() => {
         }
       if (active && action === "rain") {
         const yy = py - 262;
-        line(px, py + 21, px, yy, 8, ivory);
+        const center = stage ? 163 : px;
+        const radius = stage ? 161 : 212;
+        line(px, py + 21, center, yy, 8, ivory);
         c.beginPath();
-        c.ellipse(px, yy, 212, 113, 0, PI, 2 * PI);
+        c.ellipse(center, yy, radius, 113, 0, PI, 2 * PI);
         c.closePath();
         c.fillStyle = p.accent;
         c.fill();
-        line(px - 212, yy, px + 212, yy, 6, ink);
+        if (stage) {
+          c.strokeStyle = ink;
+          c.lineWidth = 7;
+          c.stroke();
+          line(center, yy - 112, center, yy - 126, 8, ink);
+        }
+        line(center - radius, yy, center + radius, yy, 6, ink);
       }
     }
     arm(-1);
@@ -539,7 +606,7 @@ globalThis.BrekayCast = (() => {
     }
     c.restore();
   }
-  function render(c, plan, i, t, lead = actors[0], local = false, torso = null) {
+  function render(c, plan, i, t, lead = actors[0], local = false, torso = null, stage = null) {
     const order = plan[i].order || [];
     const rank = (p) => (order.includes(p.name) ? order.indexOf(p.name) : actors.length);
     const group = plan[i].players?.map((name) => actors.find((p) => p.name === name)) ?? [
@@ -548,7 +615,7 @@ globalThis.BrekayCast = (() => {
     ];
     const { amount, shot } = plan[i];
     if (
-      amount &&
+      !stage && amount &&
       [
         "sea",
         "rainbow",
@@ -586,7 +653,7 @@ globalThis.BrekayCast = (() => {
       c.restore();
     }
     for (let j = plan[i].amount - 1; j >= 0; j--)
-      draw(c, plan, i, t, j, group[j], local, j === 0 ? torso : null);
+      draw(c, plan, i, t, j, group[j], local, j === 0 ? torso : null, stage);
   }
   return { actors, plan, render, pose, turnAt };
 })();

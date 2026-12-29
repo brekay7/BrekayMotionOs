@@ -1,5 +1,5 @@
 // Runs only on the isolated Browser Run page. Use the same frame boundaries for speech, gestures, captions and effects.
-async function makeClip({ scenes, style, topic, casting, lead, voice }, fontData, track, stepped = false) {
+async function makeClip({ scenes, style, topic, casting, lead, voice, plates }, fontData, track, stepped = false) {
   const W = 720,
     H = 1280,
     fps = BrekayDelivery.fps;
@@ -11,6 +11,11 @@ async function makeClip({ scenes, style, topic, casting, lead, voice }, fontData
   canvas.height = H;
   const c = canvas.getContext("2d", { alpha: false });
   const shots = BrekayWorld.plan(topic, scenes);
+  if (plates) {
+    await BrekayWorld.prepare(style, shots, async (path) =>
+      createImageBitmap(new Blob([decode(plates[path])], { type: "image/webp" })),
+    );
+  }
   const cast = { plan: BrekayCast.plan(shots, casting), lead: BrekayCast.actors[lead || 0] };
   cast.plan.forEach((p, i) => (p.emotion = scenes[i].emotion));
   const paint = (i, t) => BrekayWorld.draw(c, style, shots, i, t, "full", cast);
