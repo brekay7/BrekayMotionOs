@@ -190,6 +190,9 @@ function directionValues() {
     return {
       shot: set ? BrekayDelivery.sets[set][0] : value,
       set,
+      motion: row.querySelector(".motion")?.value || undefined,
+      prop: row.querySelector(".prop")?.value || undefined,
+      performer: row.querySelector(".performer")?.value || undefined,
       people: Number(row.children[2].value),
       tone: row.children[3].value,
       replyTone: row.children[4].value,
@@ -259,6 +262,32 @@ function directions(saved) {
           seek(i, event.target === reply);
         };
     row.append(jump, shot, people, cue, reply);
+    if (toon) {
+      const controls = document.createElement("div");
+      controls.className = "blocking";
+      for (const [field, label, choices] of [
+        ["motion", "Aksi", BrekayDelivery.motions],
+        ["prop", "Benda", BrekayDelivery.props],
+        ["performer", "Pelaku", Object.fromEntries(BrekayDelivery.actors.map((n) => [n, n]))],
+      ]) {
+        const menu = document.createElement("select");
+        menu.className = field;
+        menu.ariaLabel = label + " adegan " + (i + 1);
+        menu.add(new Option(label + " otomatis", ""));
+        for (const [value, title] of Object.entries(choices)) menu.add(new Option(title, value));
+        menu.value = choice?.[field] || "";
+        menu.onchange = () => {
+          showScene();
+          hold =
+            (BrekayDelivery.duration(preview.slice(0, i)) + (preview[i].frames || 120) * 0.5) /
+            BrekayDelivery.fps;
+          start = performance.now();
+          paint(hold);
+        };
+        controls.append(menu);
+      }
+      row.append(controls);
+    }
     group.append(row);
   }
 }
@@ -270,44 +299,55 @@ $("#casting").onchange = () => {
   showScene();
 };
 $("#lead").onchange = () => showScene();
+const shopDemo = () => BrekayLooks[look.value]?.[2] === "toon" && targetSeconds() === 15 && fills();
+const shopTopic = "Dua teman berjalan ke warung dan salah minum kuah bakso";
+const shopSets = ["gang", "warung", "warung", "warung", "warung"];
 function example() {
   const lead = BrekayDelivery.actors[Number($("#lead").value)],
     friend = lead === "Nara" ? "Arga" : "Nara";
-  const exchanges = [
-    ["Yah, hujan lagi.", "Sini, kita neduh dulu."],
-    ["Eh, udah reda!", "Coba lihat ke atas."],
-    ["Wah, ada pelangi!", "Tuh, ada dua malah!"],
-    ["Mana? Aku cuma lihat satu.", "Di atasnya, agak samar."],
-    ["Oh, iya! Aku lihat!", "Cepat, kita foto!"],
-    ["Kamu ikut, dong.", "Oke, sini merapat."],
-    ["Kok nggak kelihatan, ya?", "Coba kameranya dimiringin."],
-    ["Begini?", "Nah, itu pas banget."],
-    ["Eh, ketutup pohon.", "Geser dikit ke kiri."],
-    ["Ke sini?", "Awas, ada genangan!"],
-    ["Aduh, sepatuku basah.", "Tuh, udah kubilang."],
-    ["Kok malah ketawa?", "Lihat pantulan di air!"],
-    ["Eh, pelanginya kebalik!", "Bagus juga, kan?"],
-    ["Kalau difoto dari bawah?", "Coba, aku pegang payung."],
-    ["Jangan gerak dulu.", "Emang aku masuk foto?"],
-    ["Iya, di pantulan air.", "Wah, keren juga!"],
-    ["Sebentar, anginnya kencang.", "Airnya jadi bergelombang."],
-    ["Tunggu sampai tenang.", "Sekarang! Cepat, foto!"],
-    ["Dapat! Coba lihat.", "Lho, kok ada tiga?"],
-    ["Tiga pelangi?", "Bukan, tiga kepala!"],
-    ["Itu kepalaku, sama kamu.", "Terus, yang kecil itu?"],
-    ["Oh, itu burung!", "Pantesan tadi ada suara."],
-    ["Mau foto ulang?", "Nggak, yang ini aja."],
-    ["Padahal tadinya mau pulang.", "Untung kita neduh dulu!"],
-  ];
+  const exchanges = shopDemo()
+    ? [
+        ["Yuk, jalan ke warung!", "Bentar, aku ikut!"],
+        ["Aku ambil tehnya, ya?", "Boleh, dong."],
+        ["Nih, buat kamu.", "Wah, makasih banget!"],
+        ["Coba kamu minum dulu.", "Kok asin banget, sih?"],
+        ["Lah, itu kuah bakso!", "Pantes ada bawangnya!"],
+      ]
+    : [
+        ["Yah, hujan lagi.", "Sini, kita neduh dulu."],
+        ["Eh, udah reda!", "Coba lihat ke atas."],
+        ["Wah, ada pelangi!", "Tuh, ada dua malah!"],
+        ["Mana? Aku cuma lihat satu.", "Di atasnya, agak samar."],
+        ["Oh, iya! Aku lihat!", "Cepat, kita foto!"],
+        ["Kamu ikut, dong.", "Oke, sini merapat."],
+        ["Kok nggak kelihatan, ya?", "Coba kameranya dimiringin."],
+        ["Begini?", "Nah, itu pas banget."],
+        ["Eh, ketutup pohon.", "Geser dikit ke kiri."],
+        ["Ke sini?", "Awas, ada genangan!"],
+        ["Aduh, sepatuku basah.", "Tuh, udah kubilang."],
+        ["Kok malah ketawa?", "Lihat pantulan di air!"],
+        ["Eh, pelanginya kebalik!", "Bagus juga, kan?"],
+        ["Kalau difoto dari bawah?", "Coba, aku pegang payung."],
+        ["Jangan gerak dulu.", "Emang aku masuk foto?"],
+        ["Iya, di pantulan air.", "Wah, keren juga!"],
+        ["Sebentar, anginnya kencang.", "Airnya jadi bergelombang."],
+        ["Tunggu sampai tenang.", "Sekarang! Cepat, foto!"],
+        ["Dapat! Coba lihat.", "Lho, kok ada tiga?"],
+        ["Tiga pelangi?", "Bukan, tiga kepala!"],
+        ["Itu kepalaku, sama kamu.", "Terus, yang kecil itu?"],
+        ["Oh, itu burung!", "Pantesan tadi ada suara."],
+        ["Mau foto ulang?", "Nggak, yang ini aja."],
+        ["Padahal tadinya mau pulang.", "Untung kita neduh dulu!"],
+      ];
   return exchanges.map(([a, b]) => lead + ": " + a + " | " + friend + ": " + b);
 }
 $("#example").onclick = () => {
   $("#script").value = example()
-    .slice(0, Number(form.elements.seconds.value) / 5)
+    .slice(0, shopDemo() ? shopSets.length : Number(form.elements.seconds.value) / 5)
     .join("\n");
-  if (!$("#topic").value.trim()) $("#topic").value = "Pelangi setelah hujan";
+  if (!$("#topic").value.trim()) $("#topic").value = shopDemo() ? shopTopic : "Pelangi setelah hujan";
   editedScenes = [];
-  directions([]);
+  directions(shopDemo() ? shopSets.map((set) => ({ set })) : []);
   showScene();
 };
 for (const radio of document.querySelectorAll("[name=seconds]"))
@@ -321,6 +361,117 @@ function scriptText(line) {
       .join(" ") || line
   );
 }
+const board = $("#toon-board");
+let boardRevision = 0;
+board.ontoggle = () => drawBoard();
+function downloadAsset(blob, filename) {
+  if (!blob) return report("Berkas belum siap. Coba lagi setelah pratinjau tampil.");
+  const link = document.createElement("a");
+  link.download = filename;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+function drawBoard() {
+  const revision = ++boardRevision;
+  const list = $("#panels");
+  list.replaceChildren();
+  if (!board.open || board.hidden) return;
+  const tracks = BrekayToon.direct(preview, cast);
+  const check = new Set();
+  let n = 0;
+  function tile() {
+    if (revision !== boardRevision || !board.open || !preview[n]) return;
+    const i = n++,
+      scene = preview[i],
+      track = tracks[i],
+      beat = track.beats[0];
+    const button = document.createElement("button"),
+      frame = document.createElement("canvas");
+    button.type = "button";
+    frame.width = 126;
+    frame.height = 224;
+    const ctx = frame.getContext("2d");
+    ctx.scale(126 / 720, 126 / 720);
+    const t = ((scene.frames || 120) * 0.52) / 24;
+    BrekayWorld.draw(ctx, look.value, preview, i, t, "cover", cast);
+    const desc = document.createElement("span");
+    desc.textContent = track.people.length ? BrekayDelivery.motions[beat.move] : "Latar";
+    button.append(frame, desc);
+    button.title = scene.text;
+    button.onclick = () => {
+      moving = false;
+      $("#toggle-motion").textContent = "Putar";
+      hold = scene.startFrame / 24 + t;
+      paint(hold);
+    };
+    list.append(button);
+    if (scene.motion === "give" && track.people.length < 2) check.add("Serah terima perlu dua pemeran.");
+    if (scene.performer && !track.people.some((p) => p.name === scene.performer))
+      check.add("Pilih pemeran yang hadir.");
+    $("#board-info").textContent = [preview.length + " adegan", ...check].join(" · ");
+    if (n < preview.length) requestAnimationFrame(tile);
+  }
+  requestAnimationFrame(tile);
+}
+$("#cover-frame").onclick = () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 1280;
+  const frame = (hold * 24) % BrekayDelivery.duration(preview);
+  const { i, t } = BrekayDelivery.atFrame(preview, frame);
+  const context = canvas.getContext("2d");
+  BrekayWorld.draw(context, look.value, preview, i, t, "cover", cast);
+  const title = $("#cover-text").value.trim();
+  if (title) {
+    context.fillStyle = "#ffda36";
+    context.strokeStyle = "#221630";
+    context.lineWidth = 14;
+    context.lineJoin = "round";
+    context.textAlign = "center";
+    context.font = "800 72px Jakarta, sans-serif";
+    context.strokeText(title.toUpperCase(), 360, 1060, 615);
+    context.fillText(title.toUpperCase(), 360, 1060, 615);
+  }
+  canvas.toBlob((blob) => downloadAsset(blob, "Brekay-sampul.png"));
+};
+
+function productionNotes(job) {
+  const scenes = BrekayWorld.plan(job.topic, job.scenes);
+  const cast = { plan: BrekayCast.plan(scenes, job.casting), lead: BrekayCast.actors[job.lead || 0] };
+  const tracks = BrekayToon.direct(scenes, cast);
+  const first = scenes[0].turns?.[0]?.text || scenes[0].text;
+  const subject = job.topic.split(/(?<=[.!?])\s/)[0].slice(0, 80);
+  const hook = scenes.flatMap((s) => s.turns || [s]).find((t) => t.text.endsWith("?"))?.text || first;
+  const data = {
+    topik: job.topic,
+    judul: [...new Set([subject, hook, first])],
+    caption: hook + " " + (hook === first ? subject : first) + " #AnimasiIndonesia #CeritaPendek",
+    gaya: styles[job.style],
+    kamera: job.camera || "follow",
+    pemeran: [...new Set(tracks.flatMap((t) => t.people))].map((p) => ({
+      ...p,
+      voice: job.voiceMap?.[BrekayDelivery.actors.indexOf(p.name)] || job.voice,
+    })),
+    adegan: tracks.map(({ scene, beats, people }) => ({
+      mulai: scene.startFrame / 24,
+      durasi: (scene.frames || 120) / 24,
+      latar: BrekayWorld.plateName(job.style, scene) || scene.shot,
+      aksi: beats.map((b) => ({
+        gerak: BrekayDelivery.motions[b.move],
+        benda: BrekayDelivery.props[b.item],
+        pelaku: people[b.who]?.name,
+      })),
+      naskah: BrekayDelivery.scriptLine(scene),
+      dialog: scene.turns,
+    })),
+  };
+  downloadAsset(
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    "Brekay-produksi.json",
+  );
+}
+
 function showScene() {
   let topic = $("#topic").value.trim() || "Mengapa pelangi muncul setelah hujan?";
   const lines = $("#script").value.trim()
@@ -330,6 +481,8 @@ function showScene() {
         .map((s) => scriptText(s.trim()))
     : [];
   const isDemo = !$("#topic").value.trim() && !lines.length;
+  const shop = isDemo && shopDemo();
+  if (shop) topic = shopTopic;
   const rows = lines.length
     ? lines
     : isDemo
@@ -347,14 +500,21 @@ function showScene() {
       : "Setiap adegan tetap 5 detik. Ucapan singkat bisa menyisakan jeda panjang.";
   $("#example").hidden = lines.length > 0;
   if (dialog && isDemo)
-    rows.splice(0, rows.length, ...example().slice(0, Number(form.elements.seconds.value) / 5));
+    rows.splice(
+      0,
+      rows.length,
+      ...example().slice(0, shop ? shopSets.length : Number(form.elements.seconds.value) / 5),
+    );
   directions();
   const settings = directionValues();
   const count = lines.length ? editorRows() : rows.length;
   const entries = Array.from({ length: count }, (_, i) => ({
     text: rows[i] || "",
-    override: settings[i]?.shot,
-    set: settings[i]?.set,
+    override: shop ? BrekayDelivery.sets[shopSets[i]][0] : settings[i]?.shot,
+    set: shop ? shopSets[i] : settings[i]?.set,
+    motion: settings[i]?.motion,
+    performer: settings[i]?.performer,
+    prop: settings[i]?.prop,
     tone: settings[i]?.tone,
     suggested: suggestion(i, rows[i]),
     castCount: settings[i]?.people >= 0 ? settings[i].people : undefined,
@@ -406,6 +566,7 @@ function showScene() {
     row.classList.toggle("without-voice", cue.hidden);
   });
   cast = {
+    camera: $("#camera").value,
     plan: BrekayCast.plan(preview, $("#casting").value),
     lead: BrekayCast.actors[Number($("#lead").value)],
   };
@@ -439,11 +600,34 @@ function showScene() {
       }
     });
   }
-  $("#look-name").textContent = BrekayLooks[look.value][2] === "toon"
-    ? "Kisalora · " + styles[look.value]
-    : styles[look.value];
+  const toon = BrekayLooks[look.value][2] === "toon";
+  board.hidden = !toon;
+  $("#toon-tip").hidden = !toon;
+  $("#camera-control").hidden = !toon;
+  if (toon) {
+    const tracks = BrekayToon.direct(preview, cast);
+    for (const [i, controls] of [...document.querySelectorAll(".blocking")].entries()) {
+      const track = tracks[i];
+      const [action, prop, performer] = controls.children;
+      controls.hidden = !track.people.length;
+      const beat = track.beats[0];
+      const allowed = BrekayToon.allowedProps(action.value);
+      action.options[0].text = action.value ? "Aksi otomatis" : "Auto · " + BrekayDelivery.motions[beat.move];
+      for (const opt of performer.options)
+        opt.disabled = !!opt.value && !track.people.some((person) => person.name === opt.value);
+      if (performer.selectedOptions[0]?.disabled) performer.value = "";
+      for (const opt of prop.options)
+        opt.disabled = !!opt.value && allowed !== null && !allowed.includes(opt.value);
+      if (prop.selectedOptions[0]?.disabled) prop.value = "";
+      prop.hidden = allowed?.length === 0;
+      action.querySelector('[value="give"]').disabled = track.people.length < 2;
+    }
+  }
+  $("#look-name").textContent = toon ? "Kisalora · " + styles[look.value] : styles[look.value];
   $("#look-detail").textContent = isDemo
-    ? "Contoh adegan pelangi. Isi topik untuk mengganti latar."
+    ? shop
+      ? "Dua teman di warung. Coba contoh dialog untuk mengatur geraknya."
+      : "Contoh adegan pelangi. Isi topik untuk mengganti latar."
     : lines.length
       ? "Pratinjau naskah sendiri"
       : "Perkiraan latar dari topik. AI mengatur adegan saat render.";
@@ -455,11 +639,18 @@ function showScene() {
   if (BrekayLooks[look.value][2] === "toon") {
     const current = preview;
     const selected = look.value;
-    BrekayWorld.prepare(selected, current).then(() => {
-      if (preview === current && selected === look.value) paint(hold);
-    }).catch(() => {
-      if (preview === current) $("#look-detail").textContent = "Latar belum termuat. Pilih ulang gaya untuk mencoba lagi.";
-    });
+    const ready = cast.camera === "orbit" ? Promise.resolve() : BrekayWorld.prepare(selected, current);
+    ready
+      .then(() => {
+        if (preview === current && selected === look.value) {
+          paint(hold);
+          drawBoard();
+        }
+      })
+      .catch(() => {
+        if (preview === current)
+          $("#look-detail").textContent = "Latar belum termuat. Pilih ulang gaya untuk mencoba lagi.";
+      });
   }
 }
 function paint(time) {
@@ -473,13 +664,16 @@ function paint(time) {
   }
   const place = BrekayWorld.plateName(look.value, preview[i]);
   const setting = BrekayDelivery.sets[place]?.[1] || shotLabels[preview[i].shot];
+  const track = BrekayLooks[look.value][2] === "toon" && BrekayToon.direct(preview, cast)[i];
+  const beat = track && track.beats.find((beat) => t < (beat.until * (preview[i].frames || 120)) / 24);
+  const movement = beat && track.people.length ? " · " + BrekayDelivery.motions[beat.move] : "";
   const info = turn
     ? setting + " · " + turn.speaker + " · " + cues[turn.emotion][0]
     : setting +
       " · " +
       (cast.plan[i].amount ? cast.plan[i].amount + " pemeran" : "Tanpa tokoh") +
       (cast.plan[i].emotion ? " · " + cues[cast.plan[i].emotion][0] : "");
-  if ($("#scene-info").textContent !== info) $("#scene-info").textContent = info;
+  if ($("#scene-info").textContent !== info + movement) $("#scene-info").textContent = info + movement;
   ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
   BrekayWorld.draw(ctx, look.value, preview, i, t, "full", cast);
 }
@@ -493,6 +687,7 @@ function choose(id) {
 }
 family.onchange = () => choose(Object.keys(styles).find((id) => BrekayLooks[id][0] === family.value));
 look.onchange = showScene;
+$("#camera").onchange = showScene;
 $("#topic").addEventListener("input", showScene);
 // Jump to the actual line under the caret, even after earlier scenes are shortened.
 const scriptInput = $("#script");
@@ -603,6 +798,12 @@ function card(job) {
     get("a").href = url;
     get("a").download = "Brekay-" + job.id.slice(0, 8) + ".mp4";
     get("video").hidden = get("a").hidden = false;
+    if (BrekayLooks[job.style]?.[2] === "toon" && job.scenes?.length) {
+      const notes = document.createElement("button");
+      notes.textContent = "Unduh naskah & judul";
+      notes.onclick = () => productionNotes(job);
+      get(".actions").append(notes);
+    }
   }
   get(".again").onclick = () => {
     $("#topic").value = job.topic;
@@ -621,6 +822,7 @@ function card(job) {
     $("#casting").value = job.casting || "auto";
     $("#lead").value = job.lead || 0;
     editedScenes = job.scenes || [];
+    $("#camera").value = job.camera || "follow";
     choose(job.style);
     directions(editedScenes);
     showScene();
@@ -678,6 +880,7 @@ form.onsubmit = async (event) => {
   const data = {
     topic: $("#topic").value.trim(),
     style: values.style,
+    camera: BrekayLooks[values.style][2] === "toon" ? $("#camera").value : undefined,
     voice: narrator.value,
     register: register.value,
     tone: tone.value,

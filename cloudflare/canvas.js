@@ -1,5 +1,10 @@
 // Runs only on the isolated Browser Run page. Use the same frame boundaries for speech, gestures, captions and effects.
-async function makeClip({ scenes, style, topic, casting, lead, voice, plates }, fontData, track, stepped = false) {
+async function makeClip(
+  { scenes, style, topic, casting, lead, voice, plates, camera },
+  fontData,
+  track,
+  stepped = false,
+) {
   const W = 720,
     H = 1280,
     fps = BrekayDelivery.fps;
@@ -16,7 +21,7 @@ async function makeClip({ scenes, style, topic, casting, lead, voice, plates }, 
       createImageBitmap(new Blob([decode(plates[path])], { type: "image/webp" })),
     );
   }
-  const cast = { plan: BrekayCast.plan(shots, casting), lead: BrekayCast.actors[lead || 0] };
+  const cast = { camera, plan: BrekayCast.plan(shots, casting), lead: BrekayCast.actors[lead || 0] };
   cast.plan.forEach((p, i) => (p.emotion = scenes[i].emotion));
   const paint = (i, t) => BrekayWorld.draw(c, style, shots, i, t, "full", cast);
   const target = new Mp4Muxer.ArrayBufferTarget();
@@ -29,7 +34,8 @@ async function makeClip({ scenes, style, topic, casting, lead, voice, plates }, 
   // Pre-encoded AAC-LC, ADTS frames. Drop encoder priming and trim to scene length.
   const sound = decode(track);
   if (voice && voice !== "off") {
-    await BrekaySpeech.finish(sound, cast.plan, mux);
+    const tracks = BrekayLooks[style][2] === "toon" ? BrekayToon.direct(shots, cast) : null;
+    await BrekaySpeech.finish(sound, cast.plan, mux, tracks);
   } else {
     const samples = scenes.length * 5 * 48000;
     const packets = [];

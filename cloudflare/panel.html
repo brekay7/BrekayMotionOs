@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="/panel.css" />
     <script src="/actors.js" defer></script>
     <script src="/looks.js" defer></script>
+    <script src="/orbit.js" defer></script>
+    <script src="/toon.js" defer></script>
     <script src="/world.js" defer></script>
     <script src="/delivery.js" defer></script>
     <script src="/panel.js" defer></script>
@@ -39,6 +41,13 @@
               <select id="family" aria-label="Koleksi gaya"></select>
               <select id="look" name="style" aria-label="Gaya visual"></select>
             </div>
+            <label id="camera-control" hidden>Kamera
+              <select id="camera">
+                <option value="follow">Ikuti aksi</option>
+                <option value="orbit">Orbit 360° · Set 3D</option>
+                <option value="classic">Gerak halus</option>
+              </select>
+            </label>
             <div class="live-look">
               <canvas id="scene" width="360" height="640" aria-label="Pratinjau animasi"></canvas>
               <div>
@@ -50,6 +59,16 @@
               </div>
             </div>
           </fieldset>
+          <details id="toon-board" hidden>
+            <summary>Storyboard dan sampul</summary>
+            <p class="note" id="board-info"></p>
+            <div id="panels"></div>
+            <p class="note">Pilih adegan atau jeda saat gambar yang kamu inginkan muncul.</p>
+            <div class="look-controls">
+              <input id="cover-text" maxlength="32" placeholder="Judul sampul (opsional)" aria-label="Judul sampul" />
+              <button type="button" id="cover-frame">Unduh sampul PNG</button>
+            </div>
+          </details>
           <fieldset>
             <legend id="duration-heading">Durasi</legend>
             <div class="choices">
@@ -123,6 +142,7 @@
               </p>
               <button type="button" id="example">Isi contoh dialog</button>
             </div>
+            <p id="toon-tip" class="note" hidden>Gerak mengikuti naskah. Atur aksi, benda, dan pelaku per adegan untuk mengarahkannya sendiri.</p>
             <div id="directions"></div>
           </details>
           <button id="submit" class="cta" disabled>Buat video</button>

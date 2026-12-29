@@ -8,6 +8,12 @@ Domain utama `brekaymotion.web.id` terhubung ke Worker `brekay-motionos` lewat C
 
 Worker menerima satu tugas aktif. Alarm Durable Object SQLite `Studio` dengan nama `cloud` menjalankan tugas meskipun pengguna menutup tab. Workers AI menulis naskah bila diperlukan. Browser Run menjalankan sintesis suara, animasi Canvas, dan WebCodecs di halaman terisolasi. Keluaran berupa MP4 vertikal H.264 720 × 1280, 24 fps, dengan teks Indonesia dan audio AAC 48 kHz berisi SFX dan narasi opsional. Tersedia 56 gaya dalam lima koleksi dan lima profil pemeran ilustrasi. Profil kustom, Three.js, Blender, dan produksi 1080p tetap di studio utama.
 
+### Kisalora 2.5D
+
+`toon.js` merencanakan aksi, benda dan pelaku dari naskah dan arahan editor. `orbit.js` memproyeksikan set Brekay dari posisi kamera 3D. Kamera orbit melewati pengiriman gambar WebP dan memakai satu Canvas bersama pemeran dan takarir. Pratinjau, storyboard dan sampul berjalan di perangkat pengguna. Ekspor memakai sesi Browser Run yang sama dengan sintesis suara. Mode bersuara menyertakan efek langkah dan benda pada waktu interaksi. Mode tanpa suara narator mempertahankan SFX standar.
+
+Aksi otomatis mengandalkan kosakata Indonesia dan satu benda utama per aksi. Gunakan arahan manual untuk kalimat ambigu. Adegan edukasi yang memakai ilustrasi khusus tetap menggunakan gambar sesuai materi. Pose dan latar yang berasal dari studio utama dapat berbeda dari Render Cloud.
+
 Topik, naskah, dan video mode cloud disimpan di Cloudflare hingga dihapus. Maksimal lima hasil termasuk tugas gagal. Unduh salinan sebelum menghapus. Kunci provider, berkas lokal dan model studio utama tidak diperlukan. Mode ini tidak mengaktifkan Containers, R2 atau langganan baru.
 
 Pada Workers Free, [Browser Run](https://developers.cloudflare.com/browser-run/limits/) menyediakan 10 menit waktu browser per akun per hari dan [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) 10.000 neuron per hari. Durasi penggunaan browser berbeda dari durasi video. Batas Workers dan Durable Objects juga berlaku. Jika kuota habis, tunggu hingga diatur ulang. Mesin berjalan sesuai permintaan.

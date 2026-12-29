@@ -54,9 +54,9 @@ globalThis.BrekayWorld = (() => {
     ["flight", /pesawat|terbang|bandara|udara panas/],
     ["night", /malam|gelap|tidur|lampu/],
     ["city", /kota|gedung|kantor|kerja|rumah|jakarta|sekolah/],
-    ["coffee", /kopi|minum|teh |cangkir|dapur|makan|masak|sarapan/],
+    ["coffee", /kopi|warung|kedai|minum|\bteh(?:nya)?\b|cangkir|dapur|makan|masak|sarapan/],
     ["walk", /perjalanan|berjalan|perasaan|bahagia|sedih|sendiri|manusia/],
-    ["sky", /langit|matahari|awan|udara|cerah|siang|cahaya|pagi/],
+    ["sky", /langit|matahari|\bawan(?:nya)?\b|udara|cerah|siang|cahaya|pagi/],
   ];
   const classify = (s) => cues.find(([, re]) => re.test(s.toLowerCase()))?.[0];
   const shots = cues.map((x) => x[0]);
@@ -110,13 +110,29 @@ globalThis.BrekayWorld = (() => {
   };
   // Independently rendered photographs of the 3D sets. Camera, weather, actors
   // and subtitles are composited at frame time, including during random seeks.
-  const plates = new Map(), pending = new Map();
+  const plates = new Map(),
+    pending = new Map();
   const plateFor = {
-    village: "pagi", walk: "gang", sunset: "senja", desk: "rumah", city: "kota",
-    road: "kota", coffee: "warung", market: "warung", storm: "hujan", rain: "hujan",
-    sky: "pagi", night: "malam", moon: "malam", rainbow: "gang",
+    village: "pagi",
+    walk: "gang",
+    sunset: "senja",
+    desk: "rumah",
+    city: "kota",
+    road: "kota",
+    coffee: "warung",
+    market: "warung",
+    storm: "hujan",
+    rain: "hujan",
+    sky: "pagi",
+    night: "malam",
+    moon: "malam",
+    rainbow: "gang",
   };
-  const specific = new Set("island volcano canyon sprout eye drop optics scatter ice space undersea sea growth mountain forest cell circuit flight".split(" "));
+  const specific = new Set(
+    "island volcano canyon sprout eye drop optics scatter ice space undersea sea growth mountain forest cell circuit flight".split(
+      " ",
+    ),
+  );
   function location(scene, previous) {
     const { shot, override, text } = scene;
     if (override) return scene.set || plateFor[override] || null;
@@ -124,7 +140,9 @@ globalThis.BrekayWorld = (() => {
       return ["pagi", "gang", "gerimis", "malam"].includes(previous) ? "gerimis" : "hujan";
     if (shot === "sunset") return "senja";
     if (shot === "night" || shot === "moon")
-      return /kota|jalan raya|toko/i.test(text) || ["kota", "warung", "neon"].includes(previous) ? "neon" : "malam";
+      return /kota|jalan raya|toko/i.test(text) || ["kota", "warung", "neon"].includes(previous)
+        ? "neon"
+        : "malam";
     if (/\b(di rumah|ruang tamu|di kamar|di dapur|masuk rumah|di dalam rumah)\b/i.test(text)) return "rumah";
     if (/\b(warung|gerobak|kedai|ngopi)\b/i.test(text)) return "warung";
     if (specific.has(shot)) return null;
@@ -159,16 +177,18 @@ globalThis.BrekayWorld = (() => {
     return image;
   }
   async function prepare(style, scenes, read = fetchImage) {
-    await Promise.all(needed(style, scenes).map((name) => {
-      if (plates.has(name)) return;
-      if (!pending.has(name)) {
-        const promise = read("/assets/kis-" + name + ".webp")
-          .then((image) => plates.set(name, image))
-          .finally(() => pending.delete(name));
-        pending.set(name, promise);
-      }
-      return pending.get(name);
-    }));
+    await Promise.all(
+      needed(style, scenes).map((name) => {
+        if (plates.has(name)) return;
+        if (!pending.has(name)) {
+          const promise = read("/assets/kis-" + name + ".webp")
+            .then((image) => plates.set(name, image))
+            .finally(() => pending.delete(name));
+          pending.set(name, promise);
+        }
+        return pending.get(name);
+      }),
+    );
   }
   // Keep complete short phrases on screen. Estimate each word's share of the
   // measured voice window using length and punctuation, with a brief lead-in.
@@ -181,7 +201,8 @@ globalThis.BrekayWorld = (() => {
     const total = weights.reduce((a, b) => a + b, 0);
     const now = (turn?.elapsed ?? t) + 0.035;
     const cursor = clamp(now / seconds) * total;
-    let first = 0, begin = 0;
+    let first = 0,
+      begin = 0;
     while (first < words.length - 1 && begin + weights[first] < cursor) begin += weights[first++];
     // Balance the final two groups so the last caption never flashes a lone word.
     const tail = words.length % 4 === 1 && words.length > 4 ? words.length - 5 : words.length;
@@ -209,7 +230,7 @@ globalThis.BrekayWorld = (() => {
         c.save();
         c.translate(x + widths[j] / 2, (n - (rows.length - 1) / 2) * 79);
         const active = index++ === first;
-        const pop = active ? 1 + 0.065 * sin(PI * clamp((now - begin * seconds / total) / 0.18)) : 1;
+        const pop = active ? 1 + 0.065 * sin(PI * clamp((now - (begin * seconds) / total) / 0.18)) : 1;
         c.scale(pop, pop);
         c.strokeStyle = "#170f21";
         c.lineWidth = 14;
@@ -223,18 +244,25 @@ globalThis.BrekayWorld = (() => {
     });
     c.restore();
   }
-  function drawPlate(c, image, name, scene, i, t, T, u, cast) {
+  function drawPlate(c, image, name, scene, i, t, T, u, track, camera) {
     const wet = name === "hujan" || name === "gerimis";
     const dark = ["neon", "malam"].includes(name);
     const travel = i % 2 ? 1 - smooth(u) : smooth(u);
-    const turn = scene.turns?.length ? BrekayCast.turnAt(scene, t) : null;
-    const push = i % 3 === 1 ? 0.13 : 0;
-    const zoom = 1.085 + travel * 0.09 + push;
+    const walking = track?.beats.some(({ move }) => move === "walk" || move === "run");
+    const follow = camera === "follow";
+    const push = follow && walking ? 0.15 * smooth(u) : i % 3 === 1 ? 0.13 : 0;
+    const attention = follow && track ? BrekayToon.state(track, t) : null;
+    const actor = attention?.poses[attention.beat.who];
+    const amount = follow ? sin(PI * clamp(u)) ** 2 : 0;
+    const pan = actor ? (360 - actor.x) * 0.18 * amount : 0;
+    const zoom = 1.085 + travel * 0.09 + push + 0.13 * amount;
     const slide = (travel - 0.5) * 52;
     c.save();
-    c.translate(360 + slide, 800 + sin(T * 1.6) * 4);
-    c.scale(zoom, zoom);
-    c.drawImage(image, -360, -800, 720, 1280);
+    if (camera !== "orbit") {
+      c.translate(360 + slide + pan, 800 + sin(T * 1.6) * 4);
+      c.scale(zoom, zoom);
+      c.drawImage(image, -360, -800, 720, 1280);
+    }
     c.restore();
     c.save();
     if (scene.shot === "rainbow") {
@@ -248,17 +276,13 @@ globalThis.BrekayWorld = (() => {
       });
     }
     c.globalAlpha = 1;
-    if (cast) {
-      BrekayCast.render(c, cast.plan, i, t, cast.lead, false, null, {
-        push, slide, dark, wet, travel, focus: turn?.speaker,
-      });
-    }
+    if (track) BrekayToon.draw(c, track, t, { push, dark, wet, set: name, camera, pan, amount });
     if (wet) {
       c.strokeStyle = "#deeeff83";
       c.lineWidth = 2;
       c.beginPath();
       for (let j = 0; j < 150; j++) {
-        const y = (noise(j + 84) * 1340 + T * (750 + 840 * noise(j))) % 1340 - 36;
+        const y = ((noise(j + 84) * 1340 + T * (750 + 840 * noise(j))) % 1340) - 36;
         const x = (noise(j + 1) * 980 - y * 0.15 + 980) % 980;
         const length = 12 + noise(j + 8) * 27;
         c.moveTo(x, y);
@@ -275,8 +299,13 @@ globalThis.BrekayWorld = (() => {
       for (let j = 0; j < 31; j++) {
         c.globalAlpha = (dark ? 0.45 : 0.22) * (1 + sin(T * 2 + j * 4));
         c.beginPath();
-        c.arc((noise(j + 51) * 860 + 2 * slide + 32 * T + 860) % 860 - 70,
-          1100 - (noise(j) * 1150 + T * 38) % 1150, 1 + noise(j + 4) * 4, 0, TAU);
+        c.arc(
+          ((noise(j + 51) * 860 + 2 * slide + 32 * T + 860) % 860) - 70,
+          1100 - ((noise(j) * 1150 + T * 38) % 1150),
+          1 + noise(j + 4) * 4,
+          0,
+          TAU,
+        );
         c.fill();
       }
     }
@@ -293,7 +322,8 @@ globalThis.BrekayWorld = (() => {
     const seq = sequences[key] || [key];
     const seed = [...topic].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 10007, 0);
     const previous = [];
-    let elapsedFrames = 0, plate;
+    let elapsedFrames = 0,
+      plate;
     return scenes.map((s, i) => {
       const direct = classify(s.text);
       let shot = direct || (shots.includes(s.shot) ? s.shot : seq[i % seq.length]);
@@ -361,11 +391,12 @@ globalThis.BrekayWorld = (() => {
       T = (scene.startFrame ?? 120 * i) / 24 + t,
       n = scenes.length,
       progress = (i + u) / n;
+    const track = kind === "toon" && cast ? BrekayToon.direct(scenes, cast)[i] : null;
     if (kind === "toon") {
       const name = plateName(style, scene);
-      if (plates.has(name)) {
-        drawPlate(c, plates.get(name), name, scene, i, t, T, u, cast);
-        if (mode !== "bg") popCaption(c, scene, t, duration);
+      if (plates.has(name) || (cast?.camera === "orbit" && name)) {
+        drawPlate(c, plates.get(name), name, scene, i, t, T, u, track, cast?.camera);
+        if (mode === "full") popCaption(c, scene, t, duration);
         return;
       }
     }
@@ -1498,14 +1529,15 @@ globalThis.BrekayWorld = (() => {
         );
       });
     }
-    if (cast) BrekayCast.render(c, cast.plan, i, t, cast.lead, compact);
+    if (track) BrekayToon.draw(c, track, t);
+    else if (cast) BrekayCast.render(c, cast.plan, i, t, cast.lead, compact);
     if (compact) {
       c.restore();
       return;
     }
     if (kind === "toon") {
       c.restore();
-      popCaption(c, scene, t, duration);
+      if (mode === "full") popCaption(c, scene, t, duration);
       return;
     }
     const face = font === "serif" ? "Georgia, serif" : font === "mono" ? "monospace" : "Jakarta, sans-serif";

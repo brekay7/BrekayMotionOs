@@ -484,3 +484,84 @@ article > div {
   background: var(--orange);
   color: #200d09;
 }
+.blocking:not([hidden]) {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 6px;
+}
+.blocking:has(.prop[hidden]) .performer {
+  grid-column: 2 / -1;
+}
+#toon-tip {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+@media (max-width: 540px) {
+  .blocking:not([hidden]) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .blocking:not(:has(.prop[hidden])) .motion {
+    grid-column: 1 / -1;
+  }
+}
+#camera-control:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+#camera {
+  flex: 1;
+  min-width: 0;
+}
+#toon-board {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+#toon-board summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+#panels {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+#panels button {
+  flex: 0 0 90px;
+  height: auto;
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  padding: 0;
+}
+#panels canvas {
+  border-radius: 10px;
+  width: 90px;
+}
+#panels button:focus canvas {
+  outline: 2px solid var(--orange);
+  outline-offset: -3px;
+}
+#cover-text {
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 13px;
+  background: var(--panel);
+  color: inherit;
+}
+#cover-frame {
+  font-size: 13px;
+  color: var(--orange);
+  font-weight: 700;
+}
+.actions {
+  flex-wrap: wrap;
+}

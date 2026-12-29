@@ -2,6 +2,8 @@
 import "../motionos/web/actors.js";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import "../motionos/web/looks.js";
+import "../motionos/web/orbit.js";
+import "../motionos/web/toon.js";
 import "../motionos/web/world.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -945,4 +947,91 @@ test("Kisalora follows weather, preserves explicit shots and keeps specialist il
   assert.deepEqual(BrekayWorld.needed("kis-story", story), ["pagi", "gerimis", "senja", "rumah"]);
   assert.deepEqual(BrekayWorld.needed("kis-kota", story), ["kota", "hujan", "sore", "rumah"]);
   assert.deepEqual(BrekayWorld.needed("kis-kampung", story), ["pagi", "gerimis", "senja", "rumah"]);
+});
+
+test("Kisalora stages action in order and keeps the item with the receiver when seeking", () => {
+  const script = [
+    "Nara: Yuk, jalan! | Arga: Aku ikut.",
+    "Nara: Aku ambil tehnya. | Arga: Boleh.",
+    "Nara: Nih, buat kamu. | Arga: Makasih!",
+    "Nara: Coba kamu minum. | Arga: Segar!",
+    "Nara: Asin, ya? | Arga: Ada bawangnya!",
+    "Arga: Aku taruh di meja. | Nara: Oke.",
+  ];
+  const job = parseClip({ ...input, style: "kis-story", camera: "orbit", voice: "cast", lead: 1, script });
+  const scenes = BrekayWorld.plan("Dua teman di warung", job.scenes);
+  const cast = { plan: BrekayCast.plan(scenes), lead: BrekayCast.actors[1] };
+  const tracks = BrekayToon.direct(scenes, cast);
+  assert.deepEqual(
+    tracks.map((s) => s.beats[0].move),
+    ["walk", "take", "give", "drink", "react", "put"],
+  );
+  const at = (i, u) => BrekayToon.state(tracks[i], (u * scenes[i].frames) / 24);
+  assert.ok(at(0, 0.9).poses[0].y - at(0, 0.05).poses[0].y > 120);
+  assert.ok(at(0, 0.35).poses[0].footfall > 0.7);
+  assert.ok(at(1, 0.52).poses[0].crouch > 0);
+  assert.ok(at(1, 0.1).prop.pos[1] > at(1, 0.98).prop.pos[1]);
+  assert.deepEqual(
+    at(2, 0.51).poses.map((a) => a.reach),
+    [1, 1],
+  );
+  const transfer = at(2, 0.51).prop;
+  assert.equal(at(3, 0.5).poses[1].sip, 1);
+  assert.deepEqual(at(4, 0.3).beat.before, { name: "Arga", item: "cup" });
+  assert.equal(at(5, 0.99).beat.after, null);
+  assert.deepEqual(at(2, 0.51).prop, transfer);
+  const samples = new Float32Array(48000 * 20);
+  BrekayToon.foley(samples, tracks, 48000);
+  assert.ok(samples.some((v) => v !== 0));
+  assert.ok(samples.every((v) => Number.isFinite(v) && Math.abs(v) < 0.5));
+});
+
+test("Kisalora scene controls validate motion, performer, prop and camera", () => {
+  const dir = { shot: "village", people: 2, motion: "take", prop: "key", performer: "Nara" };
+  const request = {
+    ...input,
+    style: "kis-kota",
+    camera: "follow",
+    voice: "cast",
+    script: ["Arga: Lihat! | Nara: Oh."],
+    directions: [dir],
+  };
+  assert.equal(parseClip({ ...request, camera: "freeform" }), null);
+  assert.equal(parseClip({ ...request, style: "orbit" }), null);
+  for (const key of ["performer", "motion", "prop"])
+    for (const bad of ["constructor", "__proto__", ["take"], null, 0])
+      assert.equal(parseClip({ ...request, directions: [{ ...dir, [key]: bad }] }), null);
+  const job = parseClip(request);
+  const scenes = BrekayWorld.plan(job.topic, job.scenes);
+  const [track] = BrekayToon.direct(scenes, { plan: BrekayCast.plan(scenes) });
+  assert.equal(track.beats[0].move, "take");
+  assert.equal(track.beats[0].item, "key");
+  assert.equal(track.people[track.beats[0].who].name, "Nara");
+});
+
+test("Kisalora orbit projects near and far objects, closes a full turn and draws without image fetches", () => {
+  const state = { poses: [], beat: { move: "react" }, p: 0.5 };
+  const project = (t) => BrekayCamera.lens(null, t, 15, state).project;
+  assert.ok(project(0)(0, 0, 300)[2] > project(0)(0, 0, -300)[2]);
+  assert.ok(project(7.5)(0, 0, 300)[2] < project(7.5)(0, 0, -300)[2]);
+  assert.ok(Math.abs(project(0)(382, 0, -705)[0] - project(15)(382, 0, -705)[0]) < 1e-6);
+  const canvas = createCanvas(108, 192),
+    c = canvas.getContext("2d");
+  c.scale(0.15, 0.15);
+  const seen = new Set();
+  for (const [motion] of Object.entries(delivery.motions)) {
+    const scenes = BrekayWorld.plan("Dua teman", [
+      { text: "Dua teman di sini.", override: "village", motion, castCount: 2 },
+    ]);
+    const cast = { camera: "orbit", plan: BrekayCast.plan(scenes) };
+    const render = (t) => {
+      BrekayWorld.draw(c, "kis-story", scenes, 0, t, "full", cast);
+      return canvas.toBuffer("image/png").toString("base64");
+    };
+    const still = render(0.65);
+    assert.notEqual(still, render(2.53));
+    assert.equal(still, render(0.65));
+    seen.add(still);
+  }
+  assert.ok(seen.size > 9);
 });

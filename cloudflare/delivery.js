@@ -14,6 +14,39 @@ const BrekayDelivery = (() => {
     hujan: ["rain", "Kota hujan"],
     neon: ["night", "Kota malam"],
   };
+  const motions = {
+    walk: "Berjalan",
+    run: "Berlari",
+    take: "Ambil benda",
+    carry: "Bawa benda",
+    give: "Serahkan",
+    put: "Taruh benda",
+    drink: "Minum",
+    eat: "Makan",
+    kick: "Tendang bola",
+    read: "Baca buku",
+    call: "Telepon",
+    umbrella: "Buka payung",
+    water: "Siram tanaman",
+    search: "Cari benda",
+    point: "Tunjuk",
+    wave: "Melambai",
+    jump: "Melompat",
+    react: "Tanggapi teman",
+  };
+  const props = {
+    ball: "Bola",
+    cup: "Gelas",
+    snack: "Roti",
+    apple: "Apel",
+    book: "Buku",
+    key: "Kunci",
+    wallet: "Dompet",
+    box: "Paket",
+    phone: "Ponsel",
+    umbrella: "Payung",
+    can: "Penyiram",
+  };
   const voices = {
     F2: "Nara",
     M4: "Arga",
@@ -338,6 +371,8 @@ const BrekayDelivery = (() => {
   return {
     fps,
     sets,
+    motions,
+    props,
     maxFrames,
     bounds,
     fitTimeline,

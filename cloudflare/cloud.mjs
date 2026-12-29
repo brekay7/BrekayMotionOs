@@ -27,6 +27,11 @@ export function parseClip(value) {
   )
     return null;
   const result = { topic, style: value.style, seconds: value.seconds };
+  if (value.camera !== undefined) {
+    if (looks[value.style][2] !== "toon" || !["orbit", "follow", "classic"].includes(value.camera))
+      return null;
+    result.camera = value.camera;
+  }
   if (value.voice !== undefined) {
     if (
       typeof value.voice !== "string" ||
@@ -114,9 +119,30 @@ export function parseClip(value) {
           if (!validTone(dir.tone)) return null;
           if (dir.tone !== "auto") result.scenes[i].tone = dir.tone;
         }
+        for (const [key, options] of [
+          ["motion", BrekayDelivery.motions],
+          ["prop", BrekayDelivery.props],
+        ]) {
+          if (dir[key] === undefined) continue;
+          if (
+            looks[value.style][2] !== "toon" ||
+            typeof dir[key] !== "string" ||
+            !Object.hasOwn(options, dir[key])
+          )
+            return null;
+          result.scenes[i][key] = dir[key];
+        }
+        if (dir.performer !== undefined) {
+          if (looks[value.style][2] !== "toon" || !BrekayDelivery.actors.includes(dir.performer)) return null;
+          result.scenes[i].performer = dir.performer;
+        }
         if (dir.set !== undefined) {
-          if (looks[value.style][2] !== "toon" || typeof dir.set !== "string" ||
-              !Object.hasOwn(BrekayDelivery.sets, dir.set) || BrekayDelivery.sets[dir.set][0] !== dir.shot)
+          if (
+            looks[value.style][2] !== "toon" ||
+            typeof dir.set !== "string" ||
+            !Object.hasOwn(BrekayDelivery.sets, dir.set) ||
+            BrekayDelivery.sets[dir.set][0] !== dir.shot
+          )
             return null;
           result.scenes[i].set = dir.set;
         }
@@ -139,9 +165,10 @@ function relaxed(job) {
 }
 
 function speakingStyle(job) {
-  const direction = looks[job.style]?.[2] === "toon"
-    ? "Buat adegan kartun pendek. Mulai dari tindakan yang langsung terlihat. Pertahankan lokasi antarbalasan, pindah saat tokoh benar-benar berpindah. Untuk cerita lucu, tutup dengan kejutan singkat yang menjawab pembuka. "
-    : "";
+  const direction =
+    looks[job.style]?.[2] === "toon"
+      ? "Buat adegan kartun pendek yang penuh tindakan. Masukkan gerak lewat ucapan alami, seperti “Yuk, jalan ke warung”, “Aku ambil rotinya”, “Nih, buat kamu”. Hindari menceritakan gerak seperti instruksi panggung. Pilih benda sesuai topik, misalnya bola, gelas, roti, kunci, buku, payung atau paket. Ingat siapa yang memegang benda itu. Pertahankan lokasi antarbalasan, pindah saat tokoh benar-benar berpindah. Untuk cerita lucu, tutup dengan kejutan singkat yang menjawab pembuka. "
+      : "";
   return direction + register(job);
 }
 
@@ -768,10 +795,15 @@ export async function runCloud(ctx, env) {
         // Browser Run has no studio cookie. Only send the rendered plates
         // for these scenes and only from our own static asset bundle.
         let plates;
-        if (looks[job.style][2] === "toon") {
+        if (looks[job.style][2] === "toon" && job.camera !== "orbit") {
           const names = await evaluate(
-            "BrekayWorld.needed(" + JSON.stringify(job.style) + ",BrekayWorld.plan(" +
-            JSON.stringify(job.topic) + "," + JSON.stringify(scenes) + "))",
+            "BrekayWorld.needed(" +
+              JSON.stringify(job.style) +
+              ",BrekayWorld.plan(" +
+              JSON.stringify(job.topic) +
+              "," +
+              JSON.stringify(scenes) +
+              "))",
           );
           plates = {};
           for (const name of names) {
@@ -785,6 +817,7 @@ export async function runCloud(ctx, env) {
             scenes,
             plates,
             style: job.style,
+            camera: job.camera,
             topic: job.topic,
             casting: job.casting,
             lead: job.lead,

@@ -14,9 +14,19 @@ Studio web untuk membuat video vertikal 30 detik dengan narasi AI bahasa Indones
 
 Di [Render Cloud](https://brekaymotion.web.id/cloud), pilih **Gaya visual → Kisalora 2.5D**. Gunakan **Ikuti cerita** untuk menyesuaikan latar secara otomatis. **Gang kampung** dan **Jalan kota** mempertahankan suasana lokasi saat cuaca berubah. Untuk menentukan latar sendiri, buka naskah, lalu pilih salah satu dari 11 latar Kisalora di baris adegan. Pilihan per adegan didahulukan.
 
+Untuk mencoba, pilih **15 detik**, **Dialog karakter**, dan mode durasi penuh. Buka naskah dan tekan **Isi contoh dialog**. Dua teman berjalan ke warung, mengambil minuman, lalu menyerahkannya. Pilihan **Aksi**, **Benda**, dan **Pelaku** di setiap baris bisa mengganti interpretasi otomatis. Tokoh yang menyerahkan benda dan penerimanya harus hadir. Arah adegan tidak ikut dibacakan.
+
+| Kamera Render Cloud | Penggunaan |
+| --- | --- |
+| Ikuti aksi | Kamera mendekat dan bergeser mengikuti pelaku dengan latar hasil render Kisalora. |
+| Orbit 360° · Set 3D | Kamera mengitari lingkungan 3D buatan Brekay. Karakter 2.5D diposisikan agar percakapan dan perpindahan benda tetap terlihat. Satu putaran untuk klip 15 detik. |
+| Gerak halus | Kamera bergeser perlahan di atas latar hasil render Kisalora. |
+
+Buka **Storyboard dan sampul** untuk meninjau potongan naskah, memilih adegan, dan mengunduh gambar PNG vertikal. Jeda pratinjau untuk memilih bingkai lain. Klik **Edit** pada hasil render untuk meninjau naskah buatan AI. **Unduh naskah & judul** menyimpan JSON berisi waktu, aksi, dialog, profil pemeran, usulan judul dan caption.
+
 Render Cloud menggabungkan hasil render latar 3D dengan karakter Brekay, gerak kamera, bayangan, cuaca, dan teks pendek. Sorotan kata mengikuti perkiraan waktu baca dalam durasi setiap ucapan. Adegan khusus seperti dasar laut dan tata surya tetap memakai ilustrasi Brekay dalam mode otomatis. Studio utama memakai latar yang sama dengan tata letak dan takarir studio.
 
-Latar dibuat menggunakan [Kisalora Animation](https://github.com/fxrnands/kisalora-animation/tree/31058025e978e15cd9c5fcf877bc8aa0b2926669). Hanya gambar hasil render yang disertakan sesuai [lisensi Kisalora](https://github.com/fxrnands/kisalora-animation/blob/31058025e978e15cd9c5fcf877bc8aa0b2926669/LICENSE). Pembuatan set baru memerlukan instalasi privat skill `animation-2-5d` dari repositori pembuatnya. Dashboard dapat dijalankan tanpa instalasi tersebut.
+Sebelas gambar latar dibuat menggunakan [Kisalora Animation](https://github.com/fxrnands/kisalora-animation/tree/31058025e978e15cd9c5fcf877bc8aa0b2926669). Hanya gambar hasil render yang disertakan sesuai [lisensi Kisalora](https://github.com/fxrnands/kisalora-animation/blob/31058025e978e15cd9c5fcf877bc8aa0b2926669/LICENSE). Pembuatan set baru memerlukan instalasi privat skill `animation-2-5d` dari repositori pembuatnya. Dashboard dapat dijalankan tanpa instalasi tersebut.
 
 ## Mengarahkan adegan
 

@@ -33,6 +33,8 @@ def render_bundle():
     program += "const speechAssets=" + (HERE / "speech-assets.json").read_text() + ";\n"
     program += delivery + "\n" + (HERE / "speech.js").read_text() + "\n"
     program += (WEB / "actors.js").read_text() + "\n"
+    program += (WEB / "toon.js").read_text() + "\n"
+    program += (WEB / "orbit.js").read_text() + "\n"
     program += (WEB / "looks.js").read_text() + "\n" + (WEB / "world.js").read_text() + "\n"
     program += (mux / "build/mp4-muxer.js").read_text() + "\n" + (HERE / "canvas.js").read_text()
     (OUT / "program.mjs").write_text(
@@ -59,6 +61,8 @@ def build():
                 "studio.css",
                 "studios.css",
                 "actors.js",
+                "toon.js",
+                "orbit.js",
                 "looks.js",
                 "world.js",
                 "app.js",
