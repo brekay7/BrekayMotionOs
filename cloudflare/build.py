@@ -33,20 +33,26 @@ def render_bundle():
     program += "const speechAssets=" + (HERE / "speech-assets.json").read_text() + ";\n"
     program += delivery + "\n" + (HERE / "speech.js").read_text() + "\n"
     program += (WEB / "actors.js").read_text() + "\n"
+    program += (WEB / "art.js").read_text() + "\n"
     program += (WEB / "toon.js").read_text() + "\n"
     program += (WEB / "orbit.js").read_text() + "\n"
     program += (WEB / "looks.js").read_text() + "\n" + (WEB / "world.js").read_text() + "\n"
     program += (mux / "build/mp4-muxer.js").read_text() + "\n" + (HERE / "canvas.js").read_text()
     (OUT / "program.mjs").write_text(
         delivery
+        + "\n" + (WEB / "art.js").read_text().replace("globalThis.BrekayArt =", "export const BrekayArt =")
         + "\nexport {BrekayDelivery};\nexport const looks="
         + json.dumps(LOOKS)
         + ";\nexport const program="
         + json.dumps(program)
         + ",track=" + json.dumps(base64.b64encode(audio).decode()) + ";\n"
     )
-    for name in ("browser.mjs", "cloud.mjs"):
-        (OUT / name).write_bytes((HERE / name).read_bytes())
+    for name in ("browser.mjs", "cloud.mjs", "research.mjs"):
+        content = (HERE / name).read_text()
+        if name == "research.mjs":
+            snapshots = json.loads((HERE / "references.json").read_text())
+            content = content.replace("const snapshots = {};", "const snapshots = " + json.dumps(snapshots,ensure_ascii=False) + ";")
+        (OUT / name).write_text(content)
 
 
 def build():
@@ -61,6 +67,7 @@ def build():
                 "studio.css",
                 "studios.css",
                 "actors.js",
+                "art.js",
                 "toon.js",
                 "orbit.js",
                 "looks.js",
@@ -77,6 +84,7 @@ def build():
         HERE / "delivery.js",
         HERE / "panel.html",
         HERE / "panel.css",
+        HERE / "director.js",
         HERE / "panel.js",
     ]:
         path = "/" + (src.name if src.parent == HERE else src.relative_to(WEB).as_posix())

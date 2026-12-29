@@ -12,7 +12,7 @@
         "properties":{
           "headline":{"type":"string","minLength":2,"maxLength":35,"pattern":"\\S"},
           "style":{"enum":["cosmic","kinetic-typography","papercut","pop-art","blueprint","synthwave","threejs","blender",
-            "orbit","print","neon","kis-story","kis-kampung","kis-kota","bm-cinema","bm-poster","bm-editorial","bm-paper","bm-retro","bm-mono","bm-play","bm-luxe","bm-pop","bm-grain","bm-flow","bm-collage","bm-news","bm-catalog","bm-sketch","bm-stage","bm-map","rm-hello","rm-rec","rm-type","rm-elements","rm-3d","rm-still","rm-wave","rm-spectrum","rm-video","rm-skia","rm-overlay","rm-code","rm-star","rm-shorts","rm-timeline","rm-map","hf-sun","hf-block","hf-pro","hf-poster","hf-press","hf-pill","hf-axis","hf-cobalt","hf-coral","hf-creative","hf-daisy","hf-forest","hf-collage","hf-finance","hf-science","hf-brand","hf-crime"]},
+            "orbit","print","neon","kis-story","kis-kampung","kis-kota","stick-story","stick-noir","stick-crt","stick-board","bm-cinema","bm-poster","bm-editorial","bm-paper","bm-retro","bm-mono","bm-play","bm-luxe","bm-pop","bm-grain","bm-flow","bm-collage","bm-news","bm-catalog","bm-sketch","bm-stage","bm-map","rm-hello","rm-rec","rm-type","rm-elements","rm-3d","rm-still","rm-wave","rm-spectrum","rm-video","rm-skia","rm-overlay","rm-code","rm-star","rm-shorts","rm-timeline","rm-map","hf-sun","hf-block","hf-pro","hf-poster","hf-press","hf-pill","hf-axis","hf-cobalt","hf-coral","hf-creative","hf-daisy","hf-forest","hf-collage","hf-finance","hf-science","hf-brand","hf-crime"]},
           "emotion":{"enum":["auto","neutral","curious","happy","excited","amazed","calm","serious","sad"]},
           "speech":{"type":"string","minLength":8,"maxLength":100,"pattern":"[.?!]$"}
         }

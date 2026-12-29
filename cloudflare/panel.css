@@ -565,3 +565,58 @@ article > div {
 .actions {
   flex-wrap: wrap;
 }
+
+#production {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+}
+.references {
+  font-size: 12px;
+  margin: 12px 0 15px;
+  line-height: 1.55;
+  color: var(--sub);
+}
+.references summary {
+  color: var(--text);
+  font-size: 13px;
+}
+.references a {
+  display: block;
+  color: var(--orange);
+  margin: 12px 0 4px;
+  text-decoration: underline;
+}
+.references p {
+  margin: 6px 0;
+  font-size: 12px;
+  max-height: 11em;
+  overflow: auto;
+}
+article > div {
+  min-width: 0;
+}
+article:has(.references[open]) {
+  align-items: flex-start;
+}
+
+.kit {
+  margin: 14px 0;
+}
+.kit summary {
+  font-size: 13px;
+}
+.kit select {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+}
+.kit button {
+  display: block;
+  font-size: 12px;
+  color: var(--orange);
+  padding: 9px 0;
+}
+article:has(.kit[open]) {
+  align-items: flex-start;
+}

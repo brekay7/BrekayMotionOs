@@ -168,7 +168,14 @@ globalThis.BrekayWorld = (() => {
     return name;
   }
   function needed(style, scenes) {
-    return [...new Set(scenes.map((s) => plateName(style, s)).filter(Boolean))];
+    return [
+      ...new Set(
+        scenes
+          .filter((s) => !s.art)
+          .map((s) => plateName(style, s))
+          .filter(Boolean),
+      ),
+    ];
   }
   async function fetchImage(path) {
     const image = new Image();
@@ -192,7 +199,7 @@ globalThis.BrekayWorld = (() => {
   }
   // Keep complete short phrases on screen. Estimate each word's share of the
   // measured voice window using length and punctuation, with a brief lead-in.
-  function popCaption(c, scene, t, duration) {
+  function popCaption(c, scene, t, duration, skin) {
     const turn = scene.turns?.length ? BrekayCast.turnAt(scene, t) : null;
     const words = (turn?.text || scene.text).trim().toUpperCase().split(/\s+/);
     if (!words[0]) return;
@@ -232,11 +239,12 @@ globalThis.BrekayWorld = (() => {
         const active = index++ === first;
         const pop = active ? 1 + 0.065 * sin(PI * clamp((now - (begin * seconds) / total) / 0.18)) : 1;
         c.scale(pop, pop);
-        c.strokeStyle = "#170f21";
+        c.strokeStyle = skin === "stick-board" ? "#fefefc" : "#170f21";
         c.lineWidth = 14;
         c.strokeText(word, 0, 5);
         c.strokeText(word, 0, 0);
-        c.fillStyle = active ? "#ffdb35" : "#fffdf4";
+        c.fillStyle =
+          skin === "stick-board" ? (active ? "#bf3825" : "#211b28") : active ? "#ffdb35" : "#fffdf4";
         c.fillText(word, 0, 0);
         c.restore();
         x += widths[j] + 22;
@@ -244,7 +252,8 @@ globalThis.BrekayWorld = (() => {
     });
     c.restore();
   }
-  function drawPlate(c, image, name, scene, i, t, T, u, track, camera) {
+  function drawPlate(c, image, name, scene, i, t, T, u, track, camera, skin) {
+    if (scene.art && track) scene = { ...scene, art: BrekayArt.scenery(scene.art, track) };
     const wet = name === "hujan" || name === "gerimis";
     const dark = ["neon", "malam"].includes(name);
     const travel = i % 2 ? 1 - smooth(u) : smooth(u);
@@ -258,7 +267,9 @@ globalThis.BrekayWorld = (() => {
     const zoom = 1.085 + travel * 0.09 + push + 0.13 * amount;
     const slide = (travel - 0.5) * 52;
     c.save();
-    if (camera !== "orbit") {
+    if (scene.art && camera !== "orbit") {
+      BrekayArt.draw(c, scene, i, T, u, null, null, skin);
+    } else if (camera !== "orbit") {
       c.translate(360 + slide + pan, 800 + sin(T * 1.6) * 4);
       c.scale(zoom, zoom);
       c.drawImage(image, -360, -800, 720, 1280);
@@ -276,7 +287,19 @@ globalThis.BrekayWorld = (() => {
       });
     }
     c.globalAlpha = 1;
-    if (track) BrekayToon.draw(c, track, t, { push, dark, wet, set: name, camera, pan, amount });
+    if (track)
+      BrekayToon.draw(c, track, t, {
+        push,
+        dark,
+        wet,
+        set: name,
+        camera,
+        pan,
+        amount,
+        skin,
+        backdrop: scene.art ? (cam) => BrekayArt.draw(c, scene, i, T, u, null, cam, skin) : null,
+      });
+    else if (camera === "orbit" && scene.art) BrekayArt.draw(c, scene, i, T, u, null, null, skin);
     if (wet) {
       c.strokeStyle = "#deeeff83";
       c.lineWidth = 2;
@@ -310,6 +333,7 @@ globalThis.BrekayWorld = (() => {
       }
     }
     c.globalAlpha = 1;
+    if (skin === "stick-board") return;
     const shade = c.createLinearGradient(0, 880, 0, 1280);
     shade.addColorStop(0, "#1b102500");
     shade.addColorStop(1, "#150d2480");
@@ -392,11 +416,20 @@ globalThis.BrekayWorld = (() => {
       n = scenes.length,
       progress = (i + u) / n;
     const track = kind === "toon" && cast ? BrekayToon.direct(scenes, cast)[i] : null;
+    const skin = style.startsWith("stick-") ? style : null;
+    const art = scene.art;
     if (kind === "toon") {
       const name = plateName(style, scene);
-      if (plates.has(name) || (cast?.camera === "orbit" && name)) {
-        drawPlate(c, plates.get(name), name, scene, i, t, T, u, track, cast?.camera);
-        if (mode === "full") popCaption(c, scene, t, duration);
+      if (art) {
+        drawPlate(c, null, name, scene, i, t, T, u, track, cast?.camera, skin);
+        if (skin === "stick-crt") for (let n = 0; n < 1280; n += 5) box(0, n, 720, 2, "#03172544");
+        if (mode === "full") popCaption(c, scene, t, duration, skin);
+        return;
+      }
+      if (!scene.art && (plates.has(name) || (cast?.camera === "orbit" && name))) {
+        drawPlate(c, plates.get(name), name, scene, i, t, T, u, track, cast?.camera, skin);
+        if (skin === "stick-crt") for (let n = 0; n < 1280; n += 5) box(0, n, 720, 2, "#03172544");
+        if (mode === "full") popCaption(c, scene, t, duration, skin);
         return;
       }
     }
@@ -1365,14 +1398,15 @@ globalThis.BrekayWorld = (() => {
     c.lineCap = "round";
     c.lineJoin = "round";
     box(0, 0, 720, 1280, base);
-    const zoom = 1.02 + 0.07 * (i % 2 ? 1 - u : u) + (i % 3 === 1 ? 0.107 : 0);
-    const pan = (i % 2 ? -1 : 1) * (u - 0.5) * 56;
+    const zoom = art ? 1 : 1.02 + 0.07 * (i % 2 ? 1 - u : u) + (i % 3 === 1 ? 0.107 : 0);
+    const pan = art ? 0 : (i % 2 ? -1 : 1) * (u - 0.5) * 56;
     c.save();
     c.translate(360 + pan, Y);
     c.scale(zoom, zoom);
     c.translate(-360, -Y);
     box(-200, -310, 1120, 2000, gradient(-100, Y + 507, base, mix(base, mid, 0.68), base));
-    if (isSky) sky();
+    if (art) BrekayArt.draw(c, scene, i, T, u, looks[style], null);
+    else if (isSky) sky();
     else if (shot === "undersea") aquarium();
     else if (shot === "space" || shot === "moon") orbit();
     else if (["market", "circuit", "coffee"].includes(shot)) desk();
@@ -1392,7 +1426,6 @@ globalThis.BrekayWorld = (() => {
     if (kind === "cinema") {
       box(0, 0, 720, 59, base);
       box(0, 1200, 720, 80, base);
-      line(42, 1152, 670, 1152, accent, 1);
     }
     if (["grid", "map", "terminal", "market"].includes(kind)) {
       for (let x = -62 + ((T * 7) % 62); x < 720; x += 62) line(x, 0, x, 1280, white + "24", 1);
@@ -1529,15 +1562,15 @@ globalThis.BrekayWorld = (() => {
         );
       });
     }
-    if (track) BrekayToon.draw(c, track, t);
+    if (track) BrekayToon.draw(c, track, t, { skin });
     else if (cast) BrekayCast.render(c, cast.plan, i, t, cast.lead, compact);
-    if (compact) {
+    if (compact || mode === "cover") {
       c.restore();
       return;
     }
     if (kind === "toon") {
       c.restore();
-      if (mode === "full") popCaption(c, scene, t, duration);
+      if (mode === "full") popCaption(c, scene, t, duration, skin);
       return;
     }
     const face = font === "serif" ? "Georgia, serif" : font === "mono" ? "monospace" : "Jakarta, sans-serif";

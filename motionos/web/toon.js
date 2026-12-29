@@ -29,11 +29,15 @@ globalThis.BrekayToon = (() => {
       /(?:serah|kasih|berikan|memberi|ngasih|beri dia|nih,? (?:buat|untuk)|ini (?:buat|untuk) kamu|oper(?:in)?\b|balikin|kembalikan|terima ini|sini,? (?:aku|ku) pegang)/,
     ],
     ["put", /(?:taruh|letak|simpan di|menaruh|meletak|turunkan)/],
-    ["take", /(?:ambil|memungut|pungut|nemu|menemukan|angkat(?! hp| telepon)|meraih|raih|ngambil)/],
+    [
+      "take",
+      /(?:\bdap(?:at|et)(?:kan)? (?:bola|kunci|buku|payung|gelas|paket)|ambil|memungut|pungut|nemu|menemukan|angkat(?! hp| telepon)|meraih|raih|ngambil)/,
+    ],
     ["drink", /(?:minum(?!an)|meneguk|teguk|seruput|nyeruput)/],
     ["eat", /(?:makan(?!an)|gigit|mengunyah|mencicip|cemil|nyemil|cicip|lahap)/],
     ["read", /(?:baca|membuka buku|buka buku)/],
     ["call", /(?:nelpon|menelepon|telepon|telpon|angkat hp|hubungi)/],
+    ["retreat", /\b(?:mundur|menjauh|melangkah ke belakang)\b/],
     ["run", /(?:lari|berlari|kejar|mengejar|buruan|cepetan|kabur)/],
     [
       "walk",
@@ -102,7 +106,9 @@ globalThis.BrekayToon = (() => {
         const name = ids.find((name) => words.includes(name.toLowerCase()));
         const actor = ids.indexOf(line.speaker || name);
         const other =
-          /^(?:tolong|coba kamu|coba di|coba minum|kamu|ayo kamu|cepet|bantu|ambilkan|ambilin)\b/.test(words);
+          /^(?:(?:kok |kenapa )?kamu (?:mundur|menjauh)|tolong|coba kamu|coba di|coba minum|kamu|ayo kamu|cepet|bantu|ambilkan|ambilin)\b/.test(
+            words,
+          );
         const j = max(0, actor);
         return {
           move: actionOf(words),
@@ -112,7 +118,33 @@ globalThis.BrekayToon = (() => {
         };
       });
       if (explicit) cues = [{ ...cues[0], move: scene.motion }];
-      else cues = cues.filter((q, j, all) => q.move && q.move !== all[j - 1]?.move);
+      else {
+        cues = cues.filter((q, j, all) => q.move && q.move !== all[j - 1]?.move);
+        // A line can react to an event without naming the action. Resolve the
+        // director's visual cue to the same closed vocabulary as speech.
+        const result = scene.art?.after?.toLowerCase();
+        if (result && people.length && !cues.some((q) => uses.has(q.move))) {
+          const move = actionOf(result);
+          const item = itemOf(result);
+          const named = ids.findIndex((id) => new RegExp("\\b" + id + "\\b", "i").test(result));
+          const physical = move && uses.has(move);
+          const related =
+            !item ||
+            item === itemOf(text) ||
+            item === lastItem ||
+            item === itemOf(topic) ||
+            item === scene.prop;
+          if (
+            move &&
+            related &&
+            (!cues.length || physical || (walk(move) && cues.every((q) => q.move === "point"))) &&
+            (!physical || item || held || scene.prop || forced[move])
+          ) {
+            const who = named >= 0 ? named : max(0, ids.indexOf(lines[0].speaker));
+            cues = [{ move, item, who, index: 0 }];
+          }
+        }
+      }
       const fallback =
         scene.shot === "walk" ? "walk" : (!i && actionOf(topic)) || (arriving ? "walk" : "react");
       // A default entrance is staging, not a story cue for the camera.
@@ -204,6 +236,8 @@ globalThis.BrekayToon = (() => {
       const active = who === j;
       const back = front && order[j] >= 2;
       const direction = total === 1 ? 1 : front ? (order[j] === 0 ? 1 : -1) : order[j] < total / 2 ? 1 : -1;
+      const retreat = active && move === "retreat";
+      const stepBack = retreat ? ramp(p, 0.06, 0.76) : 0;
       const start = traveling || (approaching && active);
       const path = start ? depth : 1;
       const offset =
@@ -217,7 +251,7 @@ globalThis.BrekayToon = (() => {
               : -direction * 154
             : (order[j] - (total - 1) / 2) * (total === 2 ? 322 : 684 / total);
       const size = front ? (back ? 0.52 : 0.89) : base;
-      const s = size * (1 - (1 - path) * (traveling ? 0.37 : 0.18));
+      const s = size * (1 - (1 - path) * (traveling ? 0.37 : 0.18) - stepBack * 0.1);
       const runX = total === 1 ? 318 : total === 2 ? 110 : 52;
       const dx = traveling
         ? runX * (path - 1) + (total === 1 ? 159 : 26)
@@ -225,14 +259,22 @@ globalThis.BrekayToon = (() => {
           ? -direction * 62 * (1 - path)
           : 0;
       const alley = stage.set === "gang" && stage.camera !== "orbit" && traveling;
-      const x = 360 + offset * (0.88 + 0.12 * path) + dx + (alley ? 126 * (1 - path) : 0);
+      const retreatX = -direction * (total > 2 ? 28 : 73);
+      const x =
+        360 + offset * (0.88 + 0.12 * path) + dx + (alley ? 126 * (1 - path) : 0) + retreatX * stepBack;
       const cycles = traveling
         ? max(2, Math.round(duration * (beat.until - beat.from) * (runner ? 2.26 : 1.32)))
         : 1;
-      const stepX = (traveling ? runX + offset * 0.12 : direction * 62 + offset * 0.12) / cycles;
-      const y = (back ? 554 : 892) - (1 - path) * (traveling ? 163 : 53);
-      const footfall = start ? ramp(path, 0, 0.09) * (1 - ramp(path, 0.89, 1)) : 0;
-      const phase = (cycles * path + j * 0.39) * 2 * PI;
+      const stepX = retreat
+        ? retreatX
+        : (traveling ? runX + offset * 0.12 : direction * 62 + offset * 0.12) / cycles;
+      const y = (back ? 554 : 892) - (1 - path) * (traveling ? 163 : 53) - stepBack * 48;
+      const footfall = retreat
+        ? sin(PI * stepBack)
+        : start
+          ? ramp(path, 0, 0.09) * (1 - ramp(path, 0.89, 1))
+          : 0;
+      const phase = (retreat ? stepBack : cycles * path + j * 0.39) * 2 * PI;
       const stride = sin(phase) * footfall;
       const pick = active && (move === "take" || move === "put");
       const bend = pick
@@ -269,7 +311,7 @@ globalThis.BrekayToon = (() => {
         footfall,
         stride,
         stepX,
-        stepY: (traveling ? 163 : 53) / cycles,
+        stepY: retreat ? -48 : (traveling ? 163 : 53) / cycles,
         kick,
         crouch,
         hipY,
@@ -346,6 +388,14 @@ globalThis.BrekayToon = (() => {
         v.rain = !!stage.wet || (v === a && isUmbrella);
       });
       if (isUmbrella) a.open = ramp(p, 0.12, 0.44);
+    }
+    // Keep the ball on the ground between a kick and a pickup, even when
+    // both speakers are just reacting. It is excluded from scenic layers.
+    if (item === "ball" && !handling && !held && !isUmbrella) {
+      const s = sizes[poses.length];
+      const x = poses.length === 1 ? 477 : 360;
+      out.prop = { item, s, pos: [x, 892 - 43 * s], angle: 0, dir: a.dir, progress: 0 };
+      return;
     }
     if (isUmbrella || (!handling && !held && !["search", "point"].includes(move)) || !item) return;
     const s = a.s;
@@ -760,7 +810,7 @@ globalThis.BrekayToon = (() => {
     });
   }
 
-  function feet(g, v) {
+  function feet(g, v, stick) {
     const { oval, box, curve, line, at } = g;
     const [main, deep, light, , , denim, gold] = palette[v.person.name];
     for (const sign of [-1, 1]) {
@@ -775,12 +825,17 @@ globalThis.BrekayToon = (() => {
       const toe = front ? v.kick : 0;
       const x = sign * 36 + clamp((planted * v.stepX) / v.s, -21, 21) * v.dir + 90 * toe;
       const y = -24 - lift - 42 * abs(toe) + (planted * v.stepY) / v.s;
-      const hip = [sign * 31, v.hipY - 4];
+      const hip = [stick ? 0 : sign * 31, v.hipY - 4];
       const ankle = [x, y];
       const knee = joint(hip, ankle, 58, front ? -1 : 1);
       // A front view foreshortens the knee motion in a stride.
       knee[0] = mix((hip[0] + x) * 0.5, knee[0], 0.27 + 0.36 * v.crouch + 0.15 * v.footfall);
       const leg = [hip, knee, ankle];
+      if (stick) {
+        line(stick, 16, ...leg, [x + 24, y + 14]);
+        oval(x + 9, y + 13, 24, 9, stick);
+        continue;
+      }
       line(ink, 51, ...leg);
       line(denim, 38, ...leg);
       line("#ffffff1f", 7, [hip[0] - 12, hip[1]], [knee[0] - 12, knee[1]]);
@@ -898,7 +953,8 @@ globalThis.BrekayToon = (() => {
     const { move } = out.beat;
     const front = sign === 1,
       active = v.active && front;
-    const origin = [v.lean + sign * 52, v.shoulder + 17];
+    const stick = out.stage.skin;
+    const origin = [v.lean + (stick ? 0 : sign * 52), v.shoulder + 17];
     const q = pulse(out.p, 0.05, 0.3, 0.68, 0.97);
     const gesture = v.live && v.speaking ? 0.58 + v.emphasis * 0.42 : 0.08;
     let hand = [
@@ -919,6 +975,14 @@ globalThis.BrekayToon = (() => {
       elbow[1] = mix(elbow[1], origin[1] + 64, v.footfall);
     }
     const sleeve = [origin, elbow, hand];
+    if (stick) {
+      const color = stickColor(stick);
+      line(color, 14, ...sleeve);
+      v.hands[front ? 1 : 0] = hand;
+      oval(...hand, 13, 14, color);
+      if (active && move === "point") line(color, 9, hand, [hand[0] + 26, hand[1] - 9]);
+      return;
+    }
     line(ink, 48, ...sleeve);
     line(front ? main : deep, 35, ...sleeve);
     line(
@@ -982,6 +1046,45 @@ globalThis.BrekayToon = (() => {
     });
   }
 
+  const stickColor = (skin) => (skin === "stick-crt" ? "#ccffea" : skin === "stick-noir" ? "#ffefcc" : ink);
+  function stickFigure(g, v, out) {
+    const { oval, at, line, curve } = g;
+    const skin = out.stage.skin;
+    const col = stickColor(skin);
+    const color = palette[v.person.name][0];
+    const crt = skin === "stick-crt";
+    const eye = crt ? "#132e3d" : ink;
+    const face = crt ? col : skin === "stick-board" ? "#fffefa" : "#fffcf2";
+    feet(g, v, col);
+    line(col, 19, [0, v.hipY], [v.lean, v.shoulder + 12], [v.head[0], v.head[1] + 51]);
+    arm(g, v, -1, out);
+    arm(g, v, 1, out);
+    const neck = [v.lean, v.shoulder - 9];
+    line(color, 19, [neck[0] - 16, neck[1]], [neck[0] + 17, neck[1] + 6]);
+    line(color, 11, neck, [neck[0] - 41, neck[1] + 33 + sin(out.t * 6) * 6]);
+    at(v.head[0], v.head[1] + 6, 0.07 * v.stride + 0.12 * v.nod + 0.15 * v.lookDown, 1, 1, () => {
+      const type = v.person.hair;
+      if (type === "bun") oval(-63, -72, 29, 29, color, eye, 6);
+      if (type === "curls") for (let n = -1; n < 2; n++) oval(37 * n, -78, 24, 24, eye);
+      oval(0, 0, 85, 86, face, crt ? col : ink, 9);
+      if (type === "wave") line(eye, 7, [-31, -78], [-43, -111], [-18, -86], [-8, -112]);
+      if (type === "scarf") line(color, 11, [-70, -27], [-39, -60], [8, -79], [61, -57]);
+      if (type === "crop") line(eye, 10, [-38, -77], [15, -85], [46, -67]);
+      if (crt) g.c.shadowBlur = 0;
+      const sad = ["sad", "serious", "angry"].includes(v.mood);
+      const blink = (out.t + v.j * 0.9) % 3.3 < 0.12;
+      for (const x of [-17, 43]) {
+        const y = v.lookDown * 14;
+        oval(x, y, 6, blink ? 1.5 : 11, eye);
+        if (v.person.glasses !== "none") oval(x, y, 24, 23, null, eye, 4);
+        line(eye, 4, [x - 10, y - 33], [x + 10, y - 33 + (sad ? 6 : 0)]);
+      }
+      if (v.person.glasses !== "none") line(eye, 4, [8, 3], [19, 3]);
+      if (v.speaking) oval(16, 40, 15, 4 + 14 * v.voice, eye);
+      else line(eye, 5, [-1, sad ? 47 : 37], [15, sad ? 38 : 46], [34, sad ? 46 : 34]);
+    });
+  }
+
   function drawPerson(g, v, out) {
     const { oval, at, line } = g;
     const { x, y, s, dir } = v;
@@ -989,6 +1092,7 @@ globalThis.BrekayToon = (() => {
       oval(0, 0, 114, 18, "#1c0c2b26");
       oval(0, 0, 81, 10, "#1c0c2b36");
       if (v.rain) umbrella(g, v);
+      if (out.stage.skin) return stickFigure(g, v, out);
       feet(g, v);
       arm(g, v, -1, out);
       jacket(g, v);
@@ -1246,6 +1350,7 @@ globalThis.BrekayToon = (() => {
       if (v.target && (v.reach ?? 1) > 0.56) {
         const hand = v.hands[1];
         at(v.x, v.y, 0, v.s * v.dir, v.s, () => {
+          if (out.stage.skin) return oval(hand[0] + 5, hand[1] + 5, 12, 11, stickColor(out.stage.skin));
           oval(hand[0] + 5, hand[1] + 5, 16, 13, v.person.skin, ink, 4);
           line("#99463987", 2, [hand[0] + 7, hand[1] + 3], [hand[0] + 17, hand[1] + 5]);
         });
@@ -1305,7 +1410,8 @@ globalThis.BrekayToon = (() => {
     const out = state(track, t, stage);
     if (stage.camera === "orbit") {
       const cam = BrekayCamera.lens(out);
-      BrekayCamera.background(c, cam, stage.set);
+      if (stage.backdrop) stage.backdrop(cam);
+      else BrekayCamera.background(c, cam, stage.set);
       projectActors(out, cam);
     }
     if (!out.poses.length) return;
@@ -1320,7 +1426,12 @@ globalThis.BrekayToon = (() => {
     c.lineJoin = "round";
     const g = brushes(c);
     furniture(g, out);
+    if (stage.skin === "stick-crt") {
+      c.shadowColor = "#7bffdf";
+      c.shadowBlur = 11;
+    }
     for (const v of [...out.poses].sort((a, b) => a.y - b.y)) drawPerson(g, v, out);
+    c.shadowBlur = 0;
     object(g, out);
     c.restore();
   }
@@ -1350,6 +1461,10 @@ globalThis.BrekayToon = (() => {
       const duration = (track.scene.frames || 120) / 24;
       for (const b of track.beats) {
         const time = (p) => start + duration * mix(b.from, b.until, p);
+        if (b.move === "retreat") {
+          hit(time(0.41), 140, 0.08, 0.14, 0.22);
+          hit(time(0.76), 122, 0.07, 0.11, 0.2);
+        }
         if (walk(b.move) || b.move === "take" || b.move === "kick") {
           const steps = walk(b.move)
             ? 2 * max(2, Math.round(duration * (b.until - b.from) * (b.move === "run" ? 2.26 : 1.32)))

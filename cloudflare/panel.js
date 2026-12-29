@@ -2,6 +2,8 @@ const $ = (selector) => document.querySelector(selector);
 const form = $("#create");
 const statusText = {
   queued: "Masuk antrean",
+  research: "Mencari sumber untuk cerita",
+  art: "Membuat latar AI",
   story: "Menulis naskah AI",
   extending: "Melanjutkan cerita sesuai durasi",
   loadingVoice: "Menyiapkan suara Indonesia",
@@ -65,6 +67,22 @@ const { voices, cues, emotion } = BrekayDelivery;
 const isDialogue = () => narrator.value === "cast";
 const pace = $("#pace");
 const register = $("#register");
+const production = $("#production");
+function productionInfo() {
+  $("#production-info").textContent = {
+    research:
+      "Saat kamu menekan Buat video, AI mencari kata kunci di Wikipedia atau arsipnya untuk menyusun naskah dan latar. Sumber muncul di hasil. Naskahmu tetap dipakai. AI menyusun ilustrasi berlapis setelah riset.",
+    story:
+      "AI menyusun ilustrasi berlapis dari isi tiap adegan tanpa mencari sumber di web. Pilihan latar manual tetap dipakai.",
+    library:
+      "Gunakan ilustrasi bawaan untuk menghemat kuota AI. Pencarian web dan penyusunan ilustrasi dinonaktifkan.",
+  }[production.value];
+}
+productionInfo();
+production.onchange = () => {
+  productionInfo();
+  showScene();
+};
 const fills = () => isDialogue() && pace.value === "fill";
 const targetSeconds = () => Number(form.elements.seconds.value);
 const editorRows = () =>
@@ -179,6 +197,7 @@ voiceRows();
 voiceSettings();
 // Keep a generated cue only while the original line is unchanged.
 let editedScenes = [];
+let originalJob;
 function suggestion(i, text) {
   const prev = editedScenes[i];
   return prev && prev.text === text ? prev.suggested : undefined;
@@ -238,7 +257,10 @@ function directions(saved) {
     people.add(new Option("Otomatis", -1));
     for (let n = 0; n <= 5; n++) people.add(new Option(n ? n + " orang" : "Tanpa tokoh", n));
     const choice = saved ? saved[i] : current[i];
-    shot.value = toon && choice?.set ? "set:" + choice.set : choice?.override || choice?.shot || "";
+    shot.value =
+      toon && choice?.set
+        ? "set:" + choice.set
+        : choice?.override || (saved && choice?.art ? "" : choice?.shot) || "";
     people.value = String(
       saved ? (saved[i]?.castCount ?? saved[i]?.people ?? -1) : (current[i]?.people ?? -1),
     );
@@ -347,7 +369,7 @@ $("#example").onclick = () => {
     .join("\n");
   if (!$("#topic").value.trim()) $("#topic").value = shopDemo() ? shopTopic : "Pelangi setelah hujan";
   editedScenes = [];
-  directions(shopDemo() ? shopSets.map((set) => ({ set })) : []);
+  directions(shopDemo() && production.value === "library" ? shopSets.map((set) => ({ set })) : []);
   showScene();
 };
 for (const radio of document.querySelectorAll("[name=seconds]"))
@@ -396,7 +418,8 @@ function drawBoard() {
     const t = ((scene.frames || 120) * 0.52) / 24;
     BrekayWorld.draw(ctx, look.value, preview, i, t, "cover", cast);
     const desc = document.createElement("span");
-    desc.textContent = track.people.length ? BrekayDelivery.motions[beat.move] : "Latar";
+    desc.textContent =
+      scene.art?.title || (track.people.length ? BrekayDelivery.motions[beat.move] : shotLabels[scene.shot]);
     button.append(frame, desc);
     button.title = scene.text;
     button.onclick = () => {
@@ -445,6 +468,10 @@ function productionNotes(job) {
   const hook = scenes.flatMap((s) => s.turns || [s]).find((t) => t.text.endsWith("?"))?.text || first;
   const data = {
     topik: job.topic,
+    riset: job.research,
+    lisensiSumber: job.research
+      ? "Wikipedia contributors · CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/"
+      : undefined,
     judul: [...new Set([subject, hook, first])],
     caption: hook + " " + (hook === first ? subject : first) + " #AnimasiIndonesia #CeritaPendek",
     gaya: styles[job.style],
@@ -456,7 +483,9 @@ function productionNotes(job) {
     adegan: tracks.map(({ scene, beats, people }) => ({
       mulai: scene.startFrame / 24,
       durasi: (scene.frames || 120) / 24,
-      latar: BrekayWorld.plateName(job.style, scene) || scene.shot,
+      latar: scene.art?.title || BrekayWorld.plateName(job.style, scene) || scene.shot,
+      arahanVisual: scene.art?.desc,
+      sumberVisual: scene.art?.source || undefined,
       aksi: beats.map((b) => ({
         gerak: BrekayDelivery.motions[b.move],
         benda: BrekayDelivery.props[b.item],
@@ -553,6 +582,16 @@ function showScene() {
       }
     });
   }
+  if (originalJob?.topic === topic && originalJob.style === look.value && production.value !== "library") {
+    entries.forEach((entry, i) => {
+      const saved = editedScenes[i];
+      if (!entry.override && saved?.art && rows[i] === BrekayDelivery.scriptLine(saved)) {
+        entry.art = saved.art;
+        entry.shot = saved.shot;
+      }
+    });
+  }
+  if (production.value !== "library" && !isDemo) BrekayArt.draft(topic, entries);
   preview = BrekayWorld.plan(topic, entries);
   $("#lead").disabled = $("#casting").value === "none";
   document.querySelectorAll(".direction").forEach((row, i) => {
@@ -601,7 +640,7 @@ function showScene() {
     });
   }
   const toon = BrekayLooks[look.value][2] === "toon";
-  board.hidden = !toon;
+  board.hidden = false;
   $("#toon-tip").hidden = !toon;
   $("#camera-control").hidden = !toon;
   if (toon) {
@@ -623,7 +662,9 @@ function showScene() {
       action.querySelector('[value="give"]').disabled = track.people.length < 2;
     }
   }
-  $("#look-name").textContent = toon ? "Kisalora · " + styles[look.value] : styles[look.value];
+  $("#look-name").textContent = toon
+    ? BrekayLooks[look.value][0] + " · " + styles[look.value]
+    : styles[look.value];
   $("#look-detail").textContent = isDemo
     ? shop
       ? "Dua teman di warung. Coba contoh dialog untuk mengatur geraknya."
@@ -636,7 +677,11 @@ function showScene() {
   const first = preview[0].turns?.[0];
   hold = first ? (first.startMs + first.voiceMs * 0.42) / 1000 : 1;
   paint(hold);
-  if (BrekayLooks[look.value][2] === "toon") {
+  if (!isDemo && production.value !== "library")
+    $("#look-detail").textContent = preview.some((s) => s.art && s.art.after)
+      ? "Latar dari hasil render. Latar mengikuti naskah dan gaya."
+      : "Pratinjau sementara. AI membuat latar otomatis saat produksi.";
+  if (!board.hidden) {
     const current = preview;
     const selected = look.value;
     const ready = cast.camera === "orbit" ? Promise.resolve() : BrekayWorld.prepare(selected, current);
@@ -663,7 +708,7 @@ function paint(time) {
     selected.setAttribute("aria-current", "step");
   }
   const place = BrekayWorld.plateName(look.value, preview[i]);
-  const setting = BrekayDelivery.sets[place]?.[1] || shotLabels[preview[i].shot];
+  const setting = preview[i].art?.title || BrekayDelivery.sets[place]?.[1] || shotLabels[preview[i].shot];
   const track = BrekayLooks[look.value][2] === "toon" && BrekayToon.direct(preview, cast)[i];
   const beat = track && track.beats.find((beat) => t < (beat.until * (preview[i].frames || 120)) / 24);
   const movement = beat && track.people.length ? " · " + BrekayDelivery.motions[beat.move] : "";
@@ -786,27 +831,90 @@ function card(job) {
   get(".state").textContent =
     job.error ||
     statusText[job.status] +
+      (job.artProgress ? " " + job.artProgress : "") +
       (job.renderPercent ? " " + job.renderPercent + "%" : "") +
       (job.status === "voice"
         ? job.fill
           ? " · Dialog " + job.voiceScene
           : " " + job.voiceScene + "/" + job.scenes.length
         : "");
+  if (job.research?.sources?.length) {
+    const refs = get(".references");
+    refs.hidden = false;
+    const count = job.scenes?.filter((s) => s.art).length || 0;
+    get(".references summary").textContent =
+      "Riset · " + job.research.sources.length + " sumber" + (count ? " · " + count + " latar AI" : "");
+    const body = get(".references div");
+    for (const [i, source] of job.research.sources.entries()) {
+      const link = document.createElement("a"),
+        excerpt = document.createElement("p");
+      link.href = source.url;
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      link.textContent = i + 1 + ". " + source.title + (source.archived ? " · arsip" : " · web") + " ↗";
+      const used = job.scenes?.flatMap((s, n) => (s.art?.source === i + 1 ? [n + 1] : [])) || [];
+      const note = document.createElement("div");
+      note.textContent = used.length ? "Acuan visual adegan " + used.join(", ") : "Bahan cerita";
+      excerpt.textContent = source.summary;
+      body.append(link, note, excerpt);
+    }
+    const licence = document.createElement("a");
+    licence.textContent = "Wikipedia · CC BY-SA 4.0 · " + job.research.accessed;
+    licence.href = "https://creativecommons.org/licenses/by-sa/4.0/";
+    licence.rel = "noopener noreferrer";
+    licence.target = "_blank";
+    body.append(licence);
+  }
   if (job.status === "done") {
     const url = "/api/cloud/" + job.id + ".mp4";
     get("video").src = url + "#t=1";
-    get("a").href = url;
-    get("a").download = "Brekay-" + job.id.slice(0, 8) + ".mp4";
-    get("video").hidden = get("a").hidden = false;
-    if (BrekayLooks[job.style]?.[2] === "toon" && job.scenes?.length) {
+    get("a.cta").href = url;
+    get("a.cta").download = "Brekay-" + job.id.slice(0, 8) + ".mp4";
+    get("video").hidden = get("a.cta").hidden = false;
+    if (job.scenes?.length) {
       const notes = document.createElement("button");
       notes.textContent = "Unduh naskah & judul";
       notes.onclick = () => productionNotes(job);
       get(".actions").append(notes);
+      const kit = get(".kit");
+      kit.hidden = false;
+      const pick = get(".kit select");
+      for (const [id, [label]] of Object.entries(BrekayDirector.profiles))
+        pick.add(new Option(id + " · " + label, id));
+      pick.value =
+        { "stick-noir": "A6", "stick-board": "B9", "stick-crt": "B3", "stick-story": "B2" }[job.style] ||
+        "A4";
+      function review() {
+        const { continuity, direction } = BrekayDirector.plan(job, pick.value);
+        const notes = [continuity.spaces + " lokasi", continuity.plates + " komposisi"];
+        if (continuity.review) notes.push("Tinjau variasi sudut dan kedalaman.");
+        get(".kit .audit").textContent = notes.join(" · ") + " " + direction;
+      }
+      kit.ontoggle = () => {
+        if (kit.open) review();
+      };
+      pick.onchange = review;
+      get(".kit .srt").onclick = () => {
+        const board = BrekayDirector.plan(job, pick.value);
+        downloadAsset(
+          new Blob([BrekayDirector.subtitles(board)], { type: "text/plain;charset=utf-8" }),
+          "Brekay-" + job.id.slice(0, 8) + ".srt",
+        );
+      };
+      get(".kit button").onclick = () => {
+        const plan = BrekayDirector.plan(job, pick.value);
+        downloadAsset(
+          new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }),
+          "Brekay-storyboard-" + pick.value + ".json",
+        );
+      };
     }
   }
   get(".again").onclick = () => {
     $("#topic").value = job.topic;
+    originalJob = job;
+    production.value = job.production || "research";
+    productionInfo();
 
     form.elements.seconds.value = String(job.seconds);
     narrator.value = job.voice || "off";
@@ -846,25 +954,28 @@ async function refresh() {
   try {
     const { jobs } = await api();
     running = jobs.some((j) => !["done", "failed"].includes(j.status));
-    $("#submit").disabled = running || jobs.length >= 5;
+    $("#submit").disabled = running || jobs.length >= BrekayDelivery.historyLimit;
     $("#submit").textContent = running
       ? "Render sedang berjalan"
-      : jobs.length >= 5
+      : jobs.length >= BrekayDelivery.historyLimit
         ? "Hapus satu hasil untuk melanjutkan"
         : "Buat video";
-    $("#countCloud").textContent = jobs.length + " / 5";
+    $("#countCloud").textContent = jobs.length + " / " + BrekayDelivery.historyLimit;
     $("#status").hidden = jobs.length > 0;
     $("#status").textContent = "Video pertamamu akan muncul di sini.";
     const list = $("#results");
     for (const item of [...list.children]) if (!jobs.some((j) => "render-" + j.id === item.id)) item.remove();
     jobs.forEach((job, i) => {
       const current = document.getElementById("render-" + job.id);
-      if (current && current.dataset.status === job.status + (job.voiceScene || job.renderPercent || "")) {
+      if (
+        current &&
+        current.dataset.status === job.status + (job.voiceScene || job.artProgress || job.renderPercent || "")
+      ) {
         current.querySelector(".remove").disabled = running;
         return;
       }
       const item = card(job);
-      item.dataset.status = job.status + (job.voiceScene || job.renderPercent || "");
+      item.dataset.status = job.status + (job.voiceScene || job.artProgress || job.renderPercent || "");
       if (current) current.replaceWith(item);
       else list.insertBefore(item, list.children[i] || null);
     });
@@ -879,6 +990,7 @@ form.onsubmit = async (event) => {
   const values = Object.fromEntries(new FormData(form));
   const data = {
     topic: $("#topic").value.trim(),
+    production: production.value,
     style: values.style,
     camera: BrekayLooks[values.style][2] === "toon" ? $("#camera").value : undefined,
     voice: narrator.value,

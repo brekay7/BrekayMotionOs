@@ -1,5 +1,6 @@
 // Run after python cloudflare/build.py. No requests to Cloudflare or AI.
 import "../motionos/web/actors.js";
+import "../motionos/web/art.js";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import "../motionos/web/looks.js";
 import "../motionos/web/orbit.js";
@@ -85,7 +86,7 @@ test("one job at a time, no automatic rerender on interruption", async () => {
   });
   assert.equal(calls, 0);
   assert.equal(jobs[0].status, "failed");
-  jobs = Array(5).fill(jobs[0]);
+  jobs = Array(8).fill(jobs[0]);
   assert.equal((await post()).status, 409);
 });
 
@@ -193,7 +194,7 @@ test("all looks produce moving frames without a watermark, scene counter or prog
     text(value, ...args);
   };
   const styles = Object.keys(BrekayLooks);
-  assert.equal(styles.length, 56);
+  assert.equal(styles.length, 60);
   const story = BrekayWorld.plan("Petualangan", scenes);
   const cast = { plan: BrekayCast.plan(story), lead: BrekayCast.actors[1] };
   const seen = new Set();
@@ -1133,4 +1134,195 @@ test("Kisalora projects near and far objects and draws without image fetches", (
     seen.add(still);
   }
   assert.ok(seen.size > 9);
+});
+
+import { research, makeArt } from "../.qa/cloudflare/research.mjs";
+import "../cloudflare/director.js";
+globalThis.BrekayDelivery = delivery;
+const answer = (response) => ({ run: async () => ({ response }) });
+
+test("research sends only terms to Wikipedia and supplies evidence to script and art", async () => {
+  const urls = [];
+  const topic = "Apa yang membuat aurora berwarna? Cerita rahasia Arga.";
+  const job = parseClip({ ...input, topic, production: "research" });
+  const extract =
+    "Partikel yang tiba di atmosfer membuat oksigen memancarkan cahaya hijau saat menerima energi.";
+  job.research = await research(answer("Aurora|Aurora\nhttps://example.org|Test"), job, async (url, init) => {
+    const target = new URL(url);
+    urls.push(target.hostname);
+    assert.equal(target.searchParams.get("gsrsearch"), "Aurora");
+    assert.equal(init.redirect, "manual");
+    if (target.hostname.startsWith("id.")) return new Response("", { status: 503 });
+    return Response.json({ query: { pages: [{ title: "Aurora", pageid: 123, ns: 0, extract }] } });
+  });
+  assert.deepEqual(urls, ["id.wikipedia.org", "en.wikipedia.org"]);
+  assert.equal(job.research.sources[0].url, "https://en.wikipedia.org/?curid=123");
+  const seen = [];
+  const ai = {
+    run: async (_, opts) => {
+      seen.push(opts.messages[1].content);
+      return {
+        response:
+          seen.length === 1
+            ? "sky|0|curious|Kok langit bisa menyala?\nsky|0|calm|Partikel bertemu oksigen di udara.\nsky|0|happy|Cahaya hijaunya pun terlihat."
+            : "1|1|highlands|mountain|moon|pine|wide|night|Cahaya terlihat|Langit gelap|Langit terang\n2|99|oops|invalid|invalid|x|bogus|x|Perubahan|Awal|Akhir",
+      };
+    },
+  };
+  job.scenes = await writeScenes(ai, job);
+  job.scenes[1].override = "rain";
+  await makeArt(ai, job);
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every((p) => p.includes(extract)));
+  assert.equal(job.scenes[0].art.source, 1);
+  assert.equal(job.scenes[1].art, undefined);
+  assert.equal(job.scenes[2].art.source, 0);
+  assert.ok(BrekayArt.pieces.includes(job.scenes[2].art.hero));
+  assert.equal(parseClip({ ...input, production: "external" }), null);
+});
+
+test("unavailable research is explicit, and archived sources keep their revision and context", async () => {
+  const offline = async () => {
+    throw Error("offline");
+  };
+  await assert.rejects(research(answer(""), { topic: "Zzxxtt" }, offline), /sources/);
+  const { sources } = await research(answer("Bola|Ball"), { topic: "Bermain bola di sawah" }, offline);
+  assert.ok(sources.some((s) => s.title === "Sepak bola"));
+  assert.ok(sources.every((s) => s.archived && s.title !== "Bola" && /oldid=\d+$/.test(s.url)));
+});
+
+test("revisited sets cycle angles without switching stories and props belong to their actor", () => {
+  const rows = Array.from({ length: 10 }, () => ({ text: "Nara menendang bola di sawah." }));
+  const plan = rows.map(() => ({
+    place: "valley",
+    hero: "ball",
+    left: "rice",
+    right: "house",
+    view: "close",
+    light: "day",
+  }));
+  const draft = BrekayArt.draft("Nara dan Arga", rows, plan);
+  for (let i = 0; i <= 5; i++) assert.equal(new Set(draft.slice(i, i + 5).map((s) => s.art.view)).size, 5);
+  const art = draft[0].art;
+  const cleared = BrekayArt.scenery(art, { people: [{}], beats: [{ item: "ball" }] });
+  assert.deepEqual([cleared.hero, cleared.left, cleared.right], ["rice", "house", "tree"]);
+  assert.equal(art.hero, "ball");
+  assert.equal(BrekayArt.scenery(art, { people: [] }), art);
+});
+
+test("all 60 looks consume new layered backgrounds, including without a cast", () => {
+  const canvas = createCanvas(108, 192),
+    ctx = canvas.getContext("2d");
+  ctx.scale(0.15, 0.15);
+  const story = BrekayWorld.plan(
+    "Menyelam",
+    BrekayArt.draft(
+      "Menyelam",
+      [{ text: "Ikan dan karang" }],
+      [{ place: "reef", hero: "fish", left: "coral", right: "shell", light: "day", view: "wide" }],
+    ),
+  );
+  const cast = { plan: BrekayCast.plan(story, "none") };
+  for (const id of Object.keys(BrekayLooks)) {
+    const draw = (hero) => {
+      story[0].art.hero = hero;
+      BrekayWorld.draw(ctx, id, story, 0, 3, "full", cast);
+      return canvas.toBuffer("image/png").toString("base64");
+    };
+    const a = draw("fish");
+    assert.notEqual(draw("whale"), a, id);
+    assert.equal(draw("fish"), a, id);
+  }
+});
+
+test("director exports 20 distinct shot briefs with source, beat and frame timing", () => {
+  const topic = "Arga dan Nara bermain bola";
+  const job = {
+    topic,
+    style: "stick-story",
+    camera: "orbit",
+    voice: "cast",
+    research: { sources: [{ title: "Sepak bola" }] },
+    scenes: BrekayArt.draft(
+      topic,
+      [
+        {
+          text: "Aku tendang bola!",
+          frames: 72,
+          motion: "kick",
+          prop: "ball",
+          turns: [
+            {
+              speaker: "Nara",
+              voice: "F1",
+              startMs: 150,
+              voiceMs: 900,
+              text: "Aku tendang bola!",
+              emotion: "excited",
+            },
+          ],
+          players: ["Nara", "Arga"],
+        },
+        { text: "Arga ambil bola.", frames: 96 },
+      ],
+      [{ place: "valley", hero: "ball", source: 1 }],
+    ),
+  };
+  const guides = Object.keys(BrekayDirector.profiles).map((k) => BrekayDirector.plan(job, k));
+  assert.equal(new Set(guides.map((g) => g.shots[0].direction)).size, 20);
+  const plan = guides[0];
+  assert.equal(plan.seconds, 7);
+  assert.deepEqual(plan.shots[1].time, [3, 7]);
+  assert.match(BrekayDirector.subtitles(plan), /00:00:00,150 --> 00:00:01,050\nAku tendang bola!/);
+  const narration = BrekayDirector.plan(
+    { topic, style: "bm-cinema", casting: "none", voice: "F1", scenes: [{ text: "Bola!", voiceMs: 1610 }] },
+    "A4",
+  );
+  assert.deepEqual(narration.shots[0].voice[0].time, [0.24, 1.85]);
+  assert.equal(plan.shots[0].source, 1);
+  assert.equal(plan.shots[0].events[0].contact, 1.5);
+  assert.equal(plan.shots[0].voice[0].speaker, "Nara");
+  assert.deepEqual(plan.shots[0].voice[0].time, [0.15, 1.05]);
+  assert.ok(!plan.shots[0].layers.includes("ball"));
+  assert.throws(() => BrekayDirector.plan(job, "__proto__"));
+});
+
+test("visual action directs silent movement, keeps the prop in play and respects the editor", () => {
+  const topic = "Nara dan Arga bermain bola di sawah.";
+  const scenes = BrekayWorld.plan(topic, [
+    { text: "Kita kejar?", art: { after: "Nara menendang bola" }, players: ["Arga", "Nara"] },
+    {
+      text: "Eh, di sebelah sana.",
+      art: { after: "Nara dan Arga mengejar bola" },
+      players: ["Arga", "Nara"],
+    },
+    { text: "Aku dapat bolaku!", art: { after: "Arga senang" }, players: ["Arga", "Nara"] },
+    { text: "Pelan, ya.", motion: "give", art: { after: "Nara menendang bola" }, players: ["Arga", "Nara"] },
+  ]);
+  const tracks = BrekayToon.direct(scenes, { plan: BrekayCast.plan(scenes), camera: "orbit" });
+  const [kick, run, take, give] = tracks.map((t) => t.beats[0]);
+  assert.equal(kick.move, "kick");
+  assert.equal(kick.who, 1);
+  assert.equal(run.move, "run");
+  assert.equal(BrekayToon.state(tracks[1], 1).prop.item, "ball");
+  assert.equal(take.move, "take");
+  assert.equal(give.move, "give");
+  assert.equal(give.before.name, "Arga");
+  assert.equal(give.after.name, "Nara");
+});
+
+test("a retreat moves just the addressed listener and holds the camera", () => {
+  const scene = BrekayWorld.plan("Nara dan Arga", [
+    {
+      text: "Kok kamu mundur?",
+      players: ["Nara", "Arga"],
+      turns: [{ speaker: "Nara", text: "Kok kamu mundur?", voiceMs: 920, startMs: 115 }],
+    },
+  ]);
+  const [track] = BrekayToon.direct(scene, { plan: BrekayCast.plan(scene), camera: "orbit" });
+  const at = (t) => BrekayToon.state(track, t).poses;
+  assert.equal(track.beats[0].move, "retreat");
+  assert.equal(track.beats[0].camera.delta, 0);
+  assert.equal(at(0)[0].x, at(4)[0].x);
+  assert.ok(at(4)[1].x > at(0)[1].x && at(4)[1].y < at(0)[1].y);
 });

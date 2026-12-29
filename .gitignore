@@ -15,3 +15,6 @@ motionos/web/assets/tmp*/
 
 # Local installation from the upstream author
 /.agents/skills/animation-2-5d
+
+# Private working copy of the separately installed Stickman Video Director runtime
+/.agents/skills/directing-stickman-videos/

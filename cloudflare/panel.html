@@ -11,8 +11,10 @@
     <script src="/looks.js" defer></script>
     <script src="/orbit.js" defer></script>
     <script src="/toon.js" defer></script>
+    <script src="/art.js" defer></script>
     <script src="/world.js" defer></script>
     <script src="/delivery.js" defer></script>
+    <script src="/director.js" defer></script>
     <script src="/panel.js" defer></script>
   </head>
   <body>
@@ -35,6 +37,13 @@
             maxlength="160"
             placeholder="Bagaimana pelangi terbentuk?"
           ></textarea>
+          <label for="production">Riset dan latar</label>
+          <select id="production" aria-describedby="production-info">
+            <option value="research">Riset web + latar AI per adegan</option>
+            <option value="story">Tanpa riset web + latar AI</option>
+            <option value="library">Latar bawaan tanpa riset web</option>
+          </select>
+          <p id="production-info" class="note"></p>
           <fieldset>
             <legend>Gaya visual</legend>
             <div class="look-controls">
@@ -174,7 +183,19 @@
           <h3></h3>
           <p class="meta"></p>
           <p class="state"></p>
+          <details class="references" hidden>
+            <summary></summary>
+            <div></div>
+          </details>
           <a class="cta" hidden>Unduh MP4</a>
+          <details class="kit" hidden>
+            <summary>Paket sutradara</summary>
+            <p class="note">Pilih panduan Stickman Video Director untuk storyboard JSON. Video yang sudah jadi tetap sama.</p>
+            <select aria-label="Tujuan storyboard"></select>
+            <p class="note audit" aria-live="polite"></p>
+            <button type="button">Unduh storyboard</button>
+            <button class="srt" type="button">Unduh takarir SRT</button>
+          </details>
           <div class="actions"><button class="again">Edit</button><button class="remove">Hapus</button></div>
         </div>
       </article>

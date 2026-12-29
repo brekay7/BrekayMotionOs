@@ -27,6 +27,17 @@ class LookbookTest(unittest.TestCase):
                 board = storyboard(self.story, "cosmic")
                 self.assertEqual(board["scenes"][0]["style"], style)
 
+    def test_stickman_scene_does_not_change_adjacent_nonstickman_looks(self):
+        self.story["scenes"][0]["speech"] = "Nara menendang bola ke sawah."
+
+        def capture(style):
+            return bytes(frame(self.story, style, 0, 106, []).encodeToData())
+
+        original = capture("bm-cinema")
+        styles = [key for key in lookbook.LOOKS if key.startswith("stick-")]
+        self.assertEqual(len({capture(key) for key in styles}), 4)
+        self.assertEqual(capture("bm-cinema"), original)
+
     def test_mixed_project_has_directions_and_preview(self):
         self.story["scenes"][0]["style"] = "bm-cinema"
         self.story["scenes"][1]["style"] = "hf-science"

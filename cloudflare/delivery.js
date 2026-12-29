@@ -17,6 +17,7 @@ const BrekayDelivery = (() => {
   const motions = {
     walk: "Berjalan",
     run: "Berlari",
+    retreat: "Mundur",
     take: "Ambil benda",
     carry: "Bawa benda",
     give: "Serahkan",
@@ -370,6 +371,7 @@ const BrekayDelivery = (() => {
   }
   return {
     fps,
+    historyLimit: 8,
     sets,
     motions,
     props,

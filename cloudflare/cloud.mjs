@@ -1,3 +1,4 @@
+import { research, material, makeArt } from "./research.mjs";
 import { withPage } from "./browser.mjs";
 import { program, track, looks, BrekayDelivery } from "./program.mjs";
 import { files } from "./ui.mjs";
@@ -27,6 +28,10 @@ export function parseClip(value) {
   )
     return null;
   const result = { topic, style: value.style, seconds: value.seconds };
+  if (value.production !== undefined) {
+    if (!["research", "story", "library"].includes(value.production)) return null;
+    result.production = value.production;
+  }
   if (value.camera !== undefined) {
     if (looks[value.style][2] !== "toon" || !["orbit", "follow", "classic"].includes(value.camera))
       return null;
@@ -169,7 +174,13 @@ function speakingStyle(job) {
     looks[job.style]?.[2] === "toon"
       ? "Buat adegan kartun pendek yang penuh tindakan. Masukkan gerak lewat ucapan alami, seperti “Yuk, jalan ke warung”, “Aku ambil rotinya”, “Nih, buat kamu”. Hindari menceritakan gerak seperti instruksi panggung. Pilih benda sesuai topik, misalnya bola, gelas, roti, kunci, buku, payung atau paket. Ingat siapa yang memegang benda itu. Pertahankan lokasi antarbalasan, pindah saat tokoh benar-benar berpindah. Untuk cerita lucu, tutup dengan kejutan singkat yang menjawab pembuka. "
       : "";
-  return direction + register(job);
+  return (
+    direction +
+    register(job) +
+    (job.production && job.production !== "library"
+      ? " Bangun cerita dari pemicu, tindakan, hambatan atau temuan, lalu akibat nyata. Satu perubahan yang bisa digambar tiap adegan. Jangan mengulang masalah atau menyisipkan ajakan di akhir."
+      : "")
+  );
 }
 
 function register(job) {
@@ -261,6 +272,11 @@ function conversational(text) {
   return text
     .replace(/^apakah\s+(?=\p{L})/iu, "")
     .replace(colloquialWords, (word) => casual[word.toLowerCase()])
+    .replace(
+      /\b(bola|buku|kunci|tas|teman|uang|payung|dompet|sepatu|sepeda|rumah|tangan|ponsel|mata|kaki)\s+(ku|mu|nya)\b/gi,
+      "$1$2",
+    )
+    .replace(/,\s+(aja|dong|deh)(?=[.!?]|$)/gi, " $1")
     .replace(/^\p{L}/u, (letter) => letter.toUpperCase());
 }
 function directDialogue(scenes, job, count) {
@@ -439,7 +455,7 @@ export function storyWriter(ai, job) {
             role: "system",
             content: `Rancang alur animasi Indonesia dalam tepat ${parts} baris berurutan. Tiap baris berisi satu aksi spesifik beserta akibatnya, maksimal dua puluh kata. Sebut lokasi serta benda atau fakta baru yang masuk akal di lokasi itu, pertahankan konteks topik. Mulai dari masalah, lanjutkan dengan tindakan, rintangan dan temuan baru. Khusus edukasi, jelaskan proses selangkah demi selangkah dengan benar. Simpan jawaban, rahasia, hasil atau lelucon penutup hanya di baris terakhir. Gunakan tokoh utama ${BrekayDelivery.actors[job.lead ?? 0]} dan teman sesuai topik. Tanpa dialog, nomor atau judul.`,
           },
-          { role: "user", content: job.topic },
+          { role: "user", content: job.topic + material(job) },
         ],
         temperature: 0.35,
         max_tokens: 360,
@@ -488,7 +504,7 @@ export async function writeScenes(ai, job, write = storyWriter(ai, job)) {
     const opening = Math.min(6, Math.max(3, Math.floor(job.seconds / 5) - 1));
     return write(
       opening,
-      "\nBuka cerita dengan peristiwa konkret. Biarkan masalah tetap terbuka untuk bagian berikutnya.",
+      "\nBuka dengan aksi utama sesuai topik saat terjadi, gunakan kata kerja yang konkret. Tunda solusi hingga penutup.",
     );
   }
   // Short sections keep model responses within bounds and let later scenes
@@ -530,7 +546,7 @@ async function writeSection(ai, job, count, context, previous = [], topic = job.
 undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const dialogue = job.voice === "cast";
-    const fast = dialogue || !!context || attempt === 1;
+    const fast = dialogue || !!context || !!job.research || attempt === 1;
     let output;
     try {
       output = await ai.run(fast ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/openai/gpt-oss-120b", {
@@ -543,7 +559,15 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
                 ? scriptPrompt(job, count)
                 : prompt,
           },
-          { role: "user", content: topic + context + "\nJumlah baris yang wajib ditulis: " + count },
+          {
+            role: "user",
+            content:
+              topic +
+              (previous.length ? "" : material(job)) +
+              context +
+              "\nJumlah baris yang wajib ditulis: " +
+              count,
+          },
         ],
         temperature: 0.4,
         max_tokens: fast ? 540 : 1800,
@@ -555,7 +579,12 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
     const answer = output?.choices?.[0]?.message?.content ?? output?.response;
     if (typeof answer !== "string") continue;
     if (single) {
-      const line = answer.trim().replace(/[*#`]/g, "");
+      const line = answer
+        .trim()
+        .replace(/[*#`]/g, "")
+        .replace(/^\d+[.)]\s*/, "")
+        .split("\n")[0]
+        .trim();
       const turns = BrekayDelivery.parseLine(line, 0);
       if (
         !/^[A-Za-z]+: [^:|\n]{1,35}$/.test(line) ||
@@ -568,6 +597,13 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
     const rows = answer.split("\n").filter((row) => row.includes("|"));
     if (dialogue) {
       if (job.fill) {
+        if (!rows.length) {
+          const spoken = answer
+            .split("\n")
+            .map((s) => s.trim())
+            .filter((s) => /^[a-z]+\s*:/i.test(s));
+          for (let j = 0; j + 1 < spoken.length; j += 2) rows.push(spoken[j] + " | " + spoken[j + 1]);
+        }
         // A malformed row should not force a full six-scene rewrite.
         const keyOf = (text) => text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
         const seen = new Set(previous.map((s) => keyOf(s.text)));
@@ -587,7 +623,10 @@ undersea|0|calm|Ikan kecil berlindung di balik terumbu karang.`;
         const hasLead = fresh.some((s) =>
           s.turns.some((t) => t.speaker === BrekayDelivery.actors[job.lead ?? 0]),
         );
-        if ((previous.length || hasLead) && fresh.length >= Math.ceil(count * 0.6))
+        if (
+          (previous.length || hasLead) &&
+          fresh.length >= (previous.length && attempt ? 1 : Math.ceil(count * 0.6))
+        )
           return BrekayDelivery.direct(fresh, job);
         continue;
       }
@@ -675,7 +714,8 @@ export async function cloudRequest(ctx, request) {
     return storage.transaction(async (tx) => {
       const jobs = (await tx.get("jobs")) || [];
       if (jobs.some(busy)) return fail("Tunggu render yang sedang berjalan.", 409);
-      if (jobs.length >= 5) return fail("Hapus satu hasil untuk membuat ruang.", 409);
+      if (jobs.length >= BrekayDelivery.historyLimit)
+        return fail("Hapus satu hasil untuk membuat ruang.", 409);
       await tx.put("jobs", [job, ...jobs]);
       await tx.setAlarm(Date.now() + 100);
       return reply(job, 202);
@@ -716,6 +756,11 @@ export async function runCloud(ctx, env) {
   try {
     if (job.status !== "queued") throw new Error("restart");
     const manual = !!job.scenes;
+    if (!job.production) job.production = "research";
+    if (job.production === "research") {
+      await save("research");
+      job.research = await research(env.AI, job);
+    }
     if (!job.scenes) await save("story");
     const writer = storyWriter(env.AI, job);
     const scenes = job.scenes || (await writeScenes(env.AI, job, writer));
@@ -724,6 +769,19 @@ export async function runCloud(ctx, env) {
     const dialogue = job.voice === "cast";
     if (narrate && !dialogue)
       for (const scene of scenes) scene.emotion = BrekayDelivery.emotion(scene, job.tone);
+    const backgrounds = async (evaluate) => {
+      if (job.production === "library" || scenes.every((s) => s.override)) return;
+      await save("art");
+      await makeArt(env.AI, job, async (done, total) => {
+        job.artProgress = done + "/" + total;
+        await save("art");
+        if (evaluate) await evaluate("true");
+      });
+      delete job.artProgress;
+    };
+    // Fixed scripts are illustrated before launching Chromium to conserve its
+    // daily minutes. Timed dialogue only has a final cut after speech fitting.
+    if (!job.fill) await backgrounds();
     await save(narrate ? "loadingVoice" : "render");
     job.size = await withPage(
       env.BROWSER,
@@ -790,6 +848,7 @@ export async function runCloud(ctx, env) {
             }
           if (dialogue) job.frames = BrekayDelivery.duration(scenes);
           delete job.voiceScene;
+          if (job.fill) await backgrounds(evaluate);
           await save("render");
         }
         // Browser Run has no studio cookie. Only send the rendered plates
@@ -854,6 +913,8 @@ export async function runCloud(ctx, env) {
   } catch (e) {
     sql.exec("DELETE FROM clips WHERE id=?", job.id);
     const errors = {
+      sources:
+        "Sumber belum ditemukan. Perjelas nama objek atau lokasi. Untuk cerita privat, pilih Tanpa riset web.",
       overfull: "Naskah melebihi durasi. Ringkas dialog atau pilih durasi lebih panjang lewat Edit.",
       fit: "Durasi belum bisa dipenuhi dengan jeda pendek. Sesuaikan dialog lewat Edit.",
       story: "Naskah AI belum sesuai. Coba ringkas topik atau isi naskah sendiri lewat Edit.",
@@ -866,7 +927,13 @@ export async function runCloud(ctx, env) {
       (e.message === "limit" || /429|exceeded|quota/i.test(e.message)
         ? "Batas gratis Cloudflare tercapai. Coba lagi nanti."
         : "Render terhenti pada tahap " +
-          ({ loadingVoice: "persiapan suara", voice: "narasi", story: "naskah" }[job.status] || job.status) +
+          ({
+            research: "riset sumber",
+            art: "pembuatan latar AI",
+            loadingVoice: "persiapan suara",
+            voice: "narasi",
+            story: "naskah",
+          }[job.status] || job.status) +
           ". Coba lagi nanti.");
     await save("failed");
   }

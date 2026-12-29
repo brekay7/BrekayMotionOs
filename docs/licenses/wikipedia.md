@@ -1,0 +1,5 @@
+# Kutipan sumber Wikipedia
+
+Berkas [references.json](../../cloudflare/references.json) memuat 176 kutipan artikel Wikipedia bahasa Indonesia dari para kontributor Wikipedia. Judul artikel menjadi kunci setiap entri. Nilai pertama adalah nomor revisi dan nilai kedua adalah kutipan yang telah dipendekkan. Spasi, penanda catatan kaki dan pemformatan disederhanakan. Tanda […] menunjukkan bagian yang dilewati di antara dua penggalan. Lisensi [Creative Commons Atribusi-BerbagiSerupa 4.0 Internasional](https://creativecommons.org/licenses/by-sa/4.0/) berlaku untuk teks tersebut dan perubahannya.
+
+Untuk melihat versi sumber, tambahkan nomor revisi ke `https://id.wikipedia.org/w/index.php?oldid=`. Contohnya [Borobudur, revisi 30261246](https://id.wikipedia.org/w/index.php?oldid=30261246). Lihat riwayat artikel untuk daftar kontributor. Render Cloud menyertakan pranala revisi pada setiap kutipan arsip yang dipakai. Kutipan hasil pencarian langsung memakai pranala artikel dari Wikipedia Indonesia atau Inggris, dipersingkat dan diberi tanggal pengambilan. Pertahankan atribusi, pranala sumber dan lisensi jika membagikan kutipan.

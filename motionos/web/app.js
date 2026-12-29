@@ -86,6 +86,7 @@
       text,
       Array.from({ length: 6 }, (_, n) => ({ text: n === 0 ? text : "" })),
     );
+    if (currentStyle.startsWith("stick-")) return BrekayArt.draft(text, scenes);
     if (BrekayLooks[currentStyle]?.[2] === "toon")
       BrekayWorld.prepare(currentStyle, scenes).then(scheduleWorld).catch(console.warn);
     return scenes;
@@ -97,9 +98,13 @@
     liveContext.setTransform(0.5, 0, 0, 0.5, 0, 0);
     const i = Math.min(5, Math.floor(time / 5));
     const actor = labs.actor();
-    if (BrekayLooks[currentStyle]) BrekayWorld.draw(liveContext, currentStyle, frames, i, time % 5, "bg");
-    else liveContext.clearRect(0, 0, 720, 1280);
+    const stick = currentStyle.startsWith("stick-");
+    if (BrekayLooks[currentStyle]) {
+      const cast = stick ? { plan: BrekayCast.plan(frames) } : null;
+      BrekayWorld.draw(liveContext, currentStyle, frames, i, time % 5, "bg", cast);
+    } else liveContext.clearRect(0, 0, 720, 1280);
     if (
+      !stick &&
       actor &&
       actor.framing === "full" &&
       actor.position !== "hidden" &&
@@ -385,7 +390,11 @@
       const ctx = canvas.getContext("2d");
       const shot = subjects[j % subjects.length];
       ctx.setTransform(0.35, 0, 0, 0.35, 0, -147);
-      if (BrekayLooks[id][2] === "toon") {
+      if (id.startsWith("stick-")) {
+        const text = "Nara berjalan melewati sawah";
+        const scenes = BrekayArt.draft(text, BrekayWorld.plan(text, [{ text }]));
+        BrekayWorld.draw(ctx, id, scenes, 0, 2.8, "bg", { plan: BrekayCast.plan(scenes) });
+      } else if (BrekayLooks[id][2] === "toon") {
         const scenes = BrekayWorld.plan("", [{ text: ["Senja", "Kampung", "Kota"][j] }]);
         BrekayWorld.prepare(id, scenes)
           .then(() => BrekayWorld.draw(ctx, id, scenes, 0, 2.8, "bg"))

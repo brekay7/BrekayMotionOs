@@ -408,7 +408,7 @@ def frame(
     scene = story["scenes"][index]
     look, power, hits = effects.staging(scene, style)
     effects.depth(c, index, t, style, power)
-    if character:
+    if character and not style.startswith("stick-"):
         from .characters import draw
 
         c.save()

@@ -5,20 +5,24 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import "../motionos/web/actors.js";
 import "../motionos/web/looks.js";
+import "../motionos/web/art.js";
+import "../motionos/web/toon.js";
 import "../motionos/web/world.js";
 
 const canvas = createCanvas(720, 1280);
 const ctx = canvas.getContext("2d");
 const input = createInterface({ input: process.stdin });
-let scenes;
+let scenes, illustrated, cast;
 const textures = new Map();
 for await (const request of input) {
   const { topic, lines, style, index, frame, actor, token, texture } = JSON.parse(request);
-  if (lines)
+  if (lines) {
+    illustrated = null;
     scenes = BrekayWorld.plan(
       topic,
       lines.map((text) => ({ text })),
     );
+  }
   if (actor) {
     ctx.clearRect(0, 0, 720, 1280);
     if (texture) {
@@ -27,6 +31,12 @@ for await (const request of input) {
     }
     const cast = BrekayCast.plan(scenes, actor.show === "auto" ? "auto" : "solo");
     BrekayCast.render(ctx, cast, index, frame / 60, actor, true, textures.get(token));
+  } else if (style.startsWith("stick-")) {
+    if (!illustrated) {
+      illustrated = BrekayArt.draft(scenes[0].topic, scenes.map((s) => ({ ...s })));
+      cast = { plan: BrekayCast.plan(illustrated) };
+    }
+    BrekayWorld.draw(ctx, style, illustrated, index, frame / 60, "bg", cast);
   } else {
     if (BrekayLooks[style]?.[2] === "toon")
       await BrekayWorld.prepare(style, [scenes[index]], (path) =>
