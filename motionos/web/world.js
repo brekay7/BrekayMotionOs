@@ -218,6 +218,29 @@ globalThis.BrekayWorld = (() => {
     let split = phrase.length;
     if (phrase.length === 2 && phrase.join(" ").length > 13) split = 1;
     if (phrase.length >= 3) split = phrase.length === 3 && phrase[0].length > phrase[2].length ? 1 : 2;
+    if (skin === "real") {
+      // Keep the lower third clear of the performers and their feet.
+      c.save();
+      c.font = "50px Lilita, Jakarta, sans-serif";
+      c.textAlign = "center";
+      c.lineJoin = "round";
+      c.lineWidth = 11;
+      c.strokeStyle = "#100918";
+      const label = phrase.join(" ");
+      const rows =
+        c.measureText(label).width <= 674
+          ? [label]
+          : [phrase.slice(0, split).join(" "), phrase.slice(split).join(" ")].filter(Boolean);
+      rows.forEach((line, n) => {
+        const y = 1107 + n * 58;
+        c.fillStyle = n ? "#ffdd74" : "#fffdfa";
+        c.strokeText(line, 360, y + 3, 620);
+        c.strokeText(line, 360, y, 620);
+        c.fillText(line, 360, y, 620);
+      });
+      c.restore();
+      return;
+    }
     const rows = [phrase.slice(0, split), phrase.slice(split)].filter((row) => row.length);
     c.save();
     c.textAlign = "center";
@@ -420,7 +443,7 @@ globalThis.BrekayWorld = (() => {
     const art = scene.art;
     if (style.startsWith("real-")) {
       BrekayReal.draw(c, style, scenes, i, t, cast, track);
-      if (mode === "full") popCaption(c, scene, t, duration);
+      if (mode === "full") popCaption(c, scene, t, duration, "real");
       return;
     }
     if (kind === "toon") {

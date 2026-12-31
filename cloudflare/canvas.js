@@ -1,6 +1,6 @@
 // Runs only on the isolated Browser Run page. Use the same frame boundaries for speech, gestures, captions and effects.
 async function makeClip(
-  { scenes, style, topic, casting, lead, voice, plates, camera, weather },
+  { scenes, style, topic, casting, lead, voice, plates, camera, weather, lettering },
   fontData,
   track,
   stepped = false,
@@ -11,6 +11,7 @@ async function makeClip(
   const decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const font = new FontFace("Jakarta", decode(fontData), { weight: "200 800" });
   document.fonts.add(await font.load());
+  if (lettering) document.fonts.add(await new FontFace("Lilita", decode(lettering)).load());
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;

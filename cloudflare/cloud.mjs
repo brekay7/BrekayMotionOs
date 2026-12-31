@@ -891,6 +891,7 @@ export async function runCloud(ctx, env) {
             plates,
             style: job.style,
             weather: job.weather,
+            lettering: job.style.startsWith("real-") ? files["/assets/lilita.woff2"][1] : undefined,
             camera: job.camera,
             topic: job.topic,
             casting: job.casting,

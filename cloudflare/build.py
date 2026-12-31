@@ -79,6 +79,7 @@ def build():
                 "studios.js",
                 "assets/logo.svg",
                 "assets/jakarta.woff2",
+                "assets/lilita.woff2",
             )
         ),
         *sorted((WEB / "assets").glob("*.jpg")),

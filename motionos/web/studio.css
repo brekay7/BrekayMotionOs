@@ -4,6 +4,11 @@
   font-display: swap;
   src: url("/assets/jakarta.woff2") format("woff2");
 }
+@font-face {
+  font-family: Lilita;
+  font-display: swap;
+  src: url("/assets/lilita.woff2") format("woff2");
+}
 :root {
   color-scheme: dark;
   --bg: #111215;

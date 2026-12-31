@@ -348,6 +348,7 @@ globalThis.BrekayToon = (() => {
       stand: shop ? [360, 892, 0.94] : null,
     };
     if (!poses.length) return out;
+    stage.layout?.(out);
     positionProps(out);
     return out;
   }
@@ -947,9 +948,7 @@ globalThis.BrekayToon = (() => {
     });
   }
 
-  function arm(g, v, sign, out) {
-    const { line, oval } = g;
-    const [main, deep, light] = palette[v.person.name];
+  function solveArm(v, sign, out) {
     const { move } = out.beat;
     const front = sign === 1,
       active = v.active && front;
@@ -974,6 +973,18 @@ globalThis.BrekayToon = (() => {
       elbow[0] = mix(origin[0] + sign * 34, elbow[0], 0.32);
       elbow[1] = mix(elbow[1], origin[1] + 64, v.footfall);
     }
+    return { origin, elbow, hand };
+  }
+
+  function arm(g, v, sign, out) {
+    const { line, oval } = g;
+    const [main, deep, light] = palette[v.person.name];
+    const { move } = out.beat;
+    const front = sign === 1,
+      active = v.active && front,
+      stick = out.stage.skin;
+    const q = pulse(out.p, 0.05, 0.3, 0.68, 0.97);
+    const { origin, elbow, hand } = solveArm(v, sign, out);
     const sleeve = [origin, elbow, hand];
     if (stick) {
       const color = stickColor(stick);
@@ -1087,6 +1098,7 @@ globalThis.BrekayToon = (() => {
 
   function drawPerson(g, v, out) {
     const { oval, at, line } = g;
+    if (out.stage.card) return out.stage.card(g, v, out, solveArm, joint);
     const { x, y, s, dir } = v;
     at(x, y, 0, s * dir, s, () => {
       oval(0, 0, 114, 18, "#1c0c2b26");
@@ -1425,6 +1437,7 @@ globalThis.BrekayToon = (() => {
     c.lineCap = "round";
     c.lineJoin = "round";
     const g = brushes(c);
+    stage.onStage?.(out);
     furniture(g, out);
     if (stage.skin === "stick-crt") {
       c.shadowColor = "#7bffdf";

@@ -452,6 +452,7 @@ function drawBoard() {
     ctx.scale(126 / 720, 126 / 720);
     const t = ((scene.frames || 120) * 0.52) / 24;
     BrekayWorld.draw(ctx, look.value, preview, i, t, "cover", cast);
+    BrekayReal.release(ctx);
     const desc = document.createElement("span");
     desc.textContent =
       scene.art?.title || (track.people.length ? BrekayDelivery.motions[beat.move] : shotLabels[scene.shot]);
@@ -682,8 +683,6 @@ function showScene() {
   board.hidden = false;
   $("#real-weather").hidden = !outdoor();
   $("#example").hidden = !!lines.length || (realExample() && targetSeconds() !== 15);
-  $("#lead").disabled ||= !!BrekayReal.parts[look.value];
-  $("#casting").disabled = !!BrekayReal.parts[look.value];
   $("#toon-tip").hidden = !toon;
   $("#camera-control").hidden = !toon;
   if (toon) {
@@ -730,7 +729,7 @@ function showScene() {
       : "Pratinjau sementara. AI membuat latar otomatis saat produksi.";
   if (BrekayReal.parts[look.value])
     $("#look-detail").textContent =
-      "Tujuh komponen terurai dan dirakit kembali. Dialog dan narasi terdengar di luar layar.";
+      "Tujuh lapisan terurai dan dirakit kembali. Maksimal dua pembicara tampil di sudut. Pilih Tanpa karakter untuk menyembunyikannya.";
   if (outdoor())
     $("#look-detail").textContent =
       (look.value === "real-medan"
@@ -739,7 +738,10 @@ function showScene() {
   if (!board.hidden) {
     const current = preview;
     const selected = look.value;
-    const ready = cast.camera === "orbit" ? Promise.resolve() : BrekayWorld.prepare(selected, current);
+    const ready = Promise.all([
+      cast.camera === "orbit" ? Promise.resolve() : BrekayWorld.prepare(selected, current),
+      selected.startsWith("real-") ? document.fonts.load("50px Lilita").catch(() => []) : null,
+    ]);
     ready
       .then(() => {
         if (preview === current && selected === look.value) {

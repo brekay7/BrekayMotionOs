@@ -26,9 +26,11 @@ Untuk menyiapkan instalasi baru, ambil revisi di atas dan salin direktori `skill
 
 Di **Gaya visual → Realism Cartoon**, pilih salah satu dari empat gaya.
 
-- **Kota sinematik** menampilkan jalan, kedai, kereta dan pantulan saat hujan. **Jelajah Medan** menambahkan unsur kota seperti angkot. Keduanya memakai ilustrasi Brekay. Coba naskah `Nara: Sore gini enaknya jalan. | Arga: Eh, mulai gerimis!` lalu `Arga: Sini, aku buka payung.` pada baris berikutnya.
+- **Kota sinematik** menampilkan jalan, kedai, kereta dan pantulan saat hujan. **Jelajah Medan** menambahkan unsur kota seperti angkot. Keduanya memakai lima karakter karton Brekay. Kamera mengikuti langkah dan beralih perlahan ke pembicara. Lampu, latar jauh dan bunga di depan memakai tingkat ketajaman berbeda. Saat hujan, pantulan mengikuti kaki dan riak di jalan. Coba naskah `Nara: Sore gini enaknya jalan. | Arga: Eh, mulai gerimis!` lalu `Arga: Sini, aku buka payung.` pada baris berikutnya.
 - **Suasana → Otomatis · Ikuti cerita** mempertahankan cuaca hingga ada petunjuk baru. Untuk mengunci suasana sepanjang video, pilih pagi, siang, sore, malam, mendung, gerimis, hujan, badai atau kabut. **Edit** memuat pilihan terakhir.
-- **Bedah laptop** dan **Bedah PC** memisahkan tujuh lapisan, menyorot bagian yang disebut dalam teks adegan dan merakitnya kembali. Gunakan narasi untuk menjelaskan fungsi komponen. Diagram ini menyederhanakan susunan perangkat dan tidak menunjukkan prosedur servis. Saat ada suara, pengolah audio menambahkan efek sesuai adegan seperti hujan, guntur atau bunyi klik.
+- **Bedah laptop** dan **Bedah PC** memisahkan tujuh lapisan lalu merakitnya kembali. Garis penunjuk mengikuti komponen yang disebut dalam dialog. Satu pembawa acara atau dua pembicara tampil di sudut. Pilih **Tanpa karakter** untuk melihat perangkat saja. Pilihan ini mengalihkan dialog ke narator tunggal. Diagram ini menyederhanakan susunan perangkat dan tidak menunjukkan prosedur servis. Saat ada suara, pengolah audio menambahkan efek sesuai adegan seperti hujan, guntur atau bunyi klik.
+
+Agar hemat waktu Browser Run, mesin menyimpan lapisan latar yang sudah diburamkan selama palet dan lokasi tetap sama. Setelah setiap gambar storyboard selesai, mesin melepas lapisan sementara. Takarir dan label produk memakai [Lilita One](../docs/licenses/lilita-one.txt) dari Fontsource, disajikan bersama aplikasi. Perubahan ini berlaku pada pratinjau dan render baru. Pilih **Edit** untuk merender ulang proyek lama.
 
 #### Pratinjau Three.js lokal
 

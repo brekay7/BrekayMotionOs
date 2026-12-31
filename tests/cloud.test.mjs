@@ -1413,3 +1413,90 @@ test("native cue export retains speech and weather, with deterministic rain and 
   assert.ok(render("real-pc").some((x) => x !== 0));
   assert.ok(render("kis-story", "hujan").every((x) => !x));
 });
+
+test("Realism keeps cached depth planes stable across seeks and drops thumbnail buffers", () => {
+  const scenes = BrekayWorld.plan("Nara jalan ke kedai", [
+    { text: "Kita jalan.", motion: "walk", frames: 85 },
+    { text: "Aku buka payung di kedai.", motion: "umbrella", frames: 111 },
+  ]);
+  const cast = { plan: BrekayCast.plan(scenes, "solo"), camera: "follow", weather: "hujan" };
+  const ctx = createCanvas(144, 256).getContext("2d");
+  ctx.scale(0.2, 0.2);
+  const render = (i, t) => {
+    BrekayWorld.draw(ctx, "real-street", scenes, i, t, "cover", cast);
+    return ctx.canvas.toBuffer("image/png").toString("base64");
+  };
+  const rain = render(1, 2);
+  assert.notEqual(render(0, 0.24), rain);
+  assert.equal(render(1, 2), rain);
+  assert.ok(BrekayReal.release(ctx));
+  assert.equal(BrekayReal.release(ctx), false);
+  assert.equal(render(1, 2), rain);
+  assert.equal(files["/assets/lilita.woff2"][0], "font/woff2");
+  assert.equal(Buffer.from(files["/assets/lilita.woff2"][1], "base64").toString("ascii", 0, 4), "wOF2");
+});
+
+test("device focus follows each speaker within one shot, and the host can be hidden", () => {
+  const shots = BrekayWorld.plan("Laptop", [
+    {
+      text: "Coba lihat kipas. Ini RAM.",
+      frames: 120,
+      turns: [
+        { speaker: "Nara", text: "Coba lihat kipas.", startMs: 100, voiceMs: 2140 },
+        { speaker: "Arga", text: "Ini RAM.", startMs: 2500, voiceMs: 1920 },
+      ],
+    },
+  ]);
+  assert.equal(BrekayReal.inspection("real-laptop", shots, 0, 2).focus, 2);
+  assert.equal(BrekayReal.inspection("real-laptop", shots, 0, 2.9).focus, 4);
+  assert.equal(BrekayReal.inspection("real-pc", shots, 0, 2).focus, 0);
+  assert.equal(BrekayReal.inspection("real-pc", shots, 0, 2.9).focus, 2);
+  const ctx = createCanvas(720, 1280).getContext("2d");
+  const frame = (mode) => {
+    BrekayWorld.draw(ctx, "real-laptop", shots, 0, 2, "cover", { plan: BrekayCast.plan(shots, mode) });
+    return ctx.canvas.toBuffer("image/png").toString("base64");
+  };
+  const hidden = frame("none");
+  assert.notEqual(frame("solo"), hidden);
+  assert.equal(frame("none"), hidden);
+});
+
+test("card actors handle five performers, object exchanges and every camera mode", () => {
+  const scenes = BrekayWorld.plan("Lima teman di kota", [
+    { text: "Aku kasih kamu buku.", castCount: 5, motion: "give", prop: "book" },
+    { text: "Yuk, kita lari!", castCount: 5, motion: "run" },
+  ]);
+  const ctx = createCanvas(108, 192).getContext("2d");
+  ctx.scale(0.15, 0.15);
+  for (const camera of ["classic", "follow", "orbit"]) {
+    const cast = { plan: BrekayCast.plan(scenes), camera, weather: "malam" };
+    assert.equal(cast.plan[0].amount, 5);
+    for (let i = 0; i < scenes.length; i++) {
+      BrekayWorld.draw(ctx, "real-medan", scenes, i, 2.5, "full", cast);
+      assert.equal(ctx.getTransform().a.toFixed(2), "0.15");
+    }
+  }
+});
+
+test("device layers never pass through one another during assembly or a two-minute loop", () => {
+  const scenes = BrekayWorld.plan("Komputer", [{ text: "Bedah perangkat", frames: 2880 }]);
+  for (const style of ["real-laptop", "real-pc"]) {
+    for (let f = 0; f <= 2880; f++) {
+      const { heights } = BrekayReal.inspection(style, scenes, 0, f / 24);
+      assert.ok(
+        heights.every((h, i) => i === 0 || h > heights[i - 1]),
+        style + " at " + f,
+      );
+    }
+  }
+  const dialogue = BrekayWorld.plan("Laptop", [
+    {
+      text: "Kipas, ya? Iya.",
+      turns: [
+        { speaker: "Nara", text: "Kipas, ya?", startMs: 115, voiceMs: 900 },
+        { speaker: "Arga", text: "Iya.", startMs: 1200, voiceMs: 1500 },
+      ],
+    },
+  ]);
+  assert.equal(BrekayReal.inspection("real-laptop", dialogue, 0, 2.6).focus, 2);
+});
